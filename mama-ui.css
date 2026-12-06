@@ -1,0 +1,10 @@
+#mama-actions{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:max(24px,calc(env(safe-area-inset-bottom) + 14px));display:flex;align-items:center;justify-content:center;gap:13px;max-width:96vw;white-space:nowrap}
+#mama-actions[hidden],#mama-actions button[hidden]{display:none!important}
+#mama-actions button{display:grid;place-items:center;cursor:pointer;min-width:52px;min-height:52px;border:1px solid #f5ebd88c;border-radius:999px;background:#21160fe6;color:#fff1d6;padding:7px 13px;box-shadow:0 5px 20px #0006}
+#mama-actions button:focus-visible{outline:3px solid #ffc264;outline-offset:3px}
+#mama-actions button[aria-pressed=true]{outline:2px solid #ffbf5e;background:#76411c}
+#mama-actions img{display:block;width:39px;height:39px;pointer-events:none}
+.mama-preview{background:radial-gradient(ellipse at 50% 50%,#624328,#201610 80%);color:#fff0d4}
+.mama-heading{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(15px,env(safe-area-inset-top));z-index:2;pointer-events:none;padding:4px 8px}
+.mama-heading a{pointer-events:auto}.mama-heading h1{margin-top:10px}.mama-heading p{margin-top:5px;color:#ffe0af;font-size:.85rem}
+.mama-still{position:absolute;inset:8% 8% 3%;margin:auto;width:84%;height:89%;object-fit:contain}

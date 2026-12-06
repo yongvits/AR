@@ -3,12 +3,52 @@ import * as T from './three.js';
 import { WebARSession } from './series-session.js';
 const $=id=>document.getElementById(id);
 const host=$('view'), guide=$('guide'), status=$('status'), start=$('start'), play=$('play'), scan=$('scan'), mute=$('mute');
-const qs=new URLSearchParams(location.search), preview=qs.has('preview'), demo=qs.has('demo');
+const qs=new URLSearchParams(location.search), preview=qs.has('preview'), demo=qs.has('demo'), mamaOnly=qs.has('mama');
 let ar, audio, renderer;
+class CanvasPortal {
+  constructor(){this.domElement=document.createElement('canvas');this.ctx=this.domElement.getContext('2d');this.ratio=1;this.color=null;this.p=new T.Vector3();}
+  setPixelRatio(x){this.ratio=Math.min(1.35,x);}
+  getPixelRatio(){return this.ratio;}
+  setClearColor(x,a=1){this.color=a?new T.Color(x).getStyle():null;}
+  setSize(w,h, style=true){this.domElement.width=Math.ceil(w*this.ratio);this.domElement.height=Math.ceil(h*this.ratio);if(style){this.domElement.style.width=w+'px';this.domElement.style.height=h+'px';}}
+  render(scene,camera){
+    const c=this.ctx,w=this.domElement.width,h=this.domElement.height;if(!w||!h)return;
+    c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h);if(this.color&&scene.background){c.fillStyle=this.color;c.fillRect(0,0,w,h);}
+    camera.updateMatrixWorld();scene.updateMatrixWorld(true);
+    const p=this.p;const xy=(obj,x,y,z=0)=>{p.set(x,y,z).applyMatrix4(obj.matrixWorld).project(camera);return [(p.x+1)*w*.5,(1-p.y)*h*.5,p.z];};
+    const layers=[];let portal=null;
+    scene.traverseVisible(o=>{if(o.userData.portalWidth){portal=o;return;}if(o.isMesh&&o.material?.map?.image&&o.geometry.type==='PlaneGeometry')layers.push(o);});
+    if(!layers.length)return;
+    const shape=(points)=>{c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();};
+    c.save();
+    if(portal){const k=portal.userData.portalWidth*.499, r=k*.14, pp=[];
+      for(const [cx,cy,base] of [[k-r,-k+r,-Math.PI/2],[k-r,k-r,0],[-k+r,k-r,Math.PI/2],[-k+r,-k+r,Math.PI]])for(let j=0;j<=5;j++){const a=base+j*Math.PI/10;pp.push(xy(portal,cx+Math.cos(a)*r,cy+Math.sin(a)*r));}
+      if(pp.every(v=>v.every(Number.isFinite)&&v[2]<1.2)){shape(pp);c.clip();}
+    }
+    layers.sort((a,b)=>xy(b,0,0)[2]-xy(a,0,0)[2]);
+    const tri=(src,p0,p1,p2,u0,v0,u1,v1,u2,v2)=>{
+      for(const pt of [p0,p1,p2])if(!pt.every(Number.isFinite)||Math.abs(pt[0])>w*40||Math.abs(pt[1])>h*40)return;
+      const du=u1-u0,dv=v1-v0,eu=u2-u0,ev=v2-v0,det=du*ev-dv*eu;if(!det)return;
+      const a=((p1[0]-p0[0])*ev-(p2[0]-p0[0])*dv)/det,b=((p1[1]-p0[1])*ev-(p2[1]-p0[1])*dv)/det;
+      const d=((p2[1]-p0[1])*du-(p1[1]-p0[1])*eu)/det,k=((p2[0]-p0[0])*du-(p1[0]-p0[0])*eu)/det;
+      const mx=(p0[0]+p1[0]+p2[0])/3,my=(p0[1]+p1[1]+p2[1])/3;
+      c.save();shape([p0,p1,p2].map(pt=>{let dx=pt[0]-mx,dy=pt[1]-my,m=Math.hypot(dx,dy)||1;return [pt[0]+.8*dx/m,pt[1]+.8*dy/m];}));c.clip();c.setTransform(a,b,k,d,p0[0]-a*u0-k*v0,p0[1]-b*u0-d*v0);c.drawImage(src,0,0);c.restore();
+    };
+    for(const o of layers){
+      const src=o.material.map.image,iw=src.width,ih=src.height,g=o.geometry.parameters;
+      if(!iw||!ih)continue;
+      const a=xy(o,-g.width/2,g.height/2),b=xy(o,g.width/2,g.height/2),d=xy(o,-g.width/2,-g.height/2),e=xy(o,g.width/2,-g.height/2);
+      if([a,b,d,e].some(pt=>pt[2]>1.2))continue;
+      tri(src,a,b,e,0,0,iw,0,iw,ih);tri(src,a,e,d,0,0,iw,ih,0,ih);
+    }
+    c.restore();
+  }
+}
+
 function report(s){status.textContent=s; guide.hidden=false;}
 try {
   const spec=await fetch('./scene.json').then(r=>{if(!r.ok)throw Error('missing scene');return r.json()});
-  renderer=new T.WebGLRenderer({alpha:true,antialias:true,stencil:true});
+  try{renderer=new T.WebGLRenderer({alpha:true,antialias:true,stencil:true});}catch{renderer=new CanvasPortal();}
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.setClearColor(0,0); host.append(renderer.domElement);
   const world=new T.Scene(), camera=new T.PerspectiveCamera(45,1,.001,50);
@@ -23,7 +63,7 @@ try {
   const mask=new T.Mesh(new T.ShapeGeometry(gd),new T.MeshBasicMaterial({
     colorWrite:false,depthWrite:false,depthTest:false,side:T.DoubleSide,stencilWrite:true,
     stencilRef:1,stencilFunc:T.AlwaysStencilFunc,stencilZPass:T.ReplaceStencilOp
-  })); mask.renderOrder=-100;root.add(mask);
+  })); mask.renderOrder=-100;mask.userData.portalWidth=spec.width;root.add(mask);
   const pack=await fetch('./textures.zip').then(r=>{if(!r.ok)throw Error('missing textures');return r.arrayBuffer()}).then(b=>unzipSync(new Uint8Array(b)));
   const getPath=file=>{const b=pack[file];if(!b)throw Error('missing '+file);return URL.createObjectURL(new Blob([b],{type:'image/webp'}));};
   const loader=new T.TextureLoader(),textures=new Map(),limiter=new Map(); 
@@ -70,13 +110,22 @@ try {
   const layout=()=>{if(preview){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.position.set(0,0,.5*Math.max(1,1/camera.aspect));camera.updateProjectionMatrix();}};
   addEventListener('resize',layout);
   addEventListener('pagehide',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
+  let mama=null,mamaUI=null,chosen=mamaOnly?'mama':'pleng',pending=null,hasMama=false;
+  const pleng=[stage,poster,mask];
+  const getMama=()=>{if(pending||mama||renderer instanceof CanvasPortal)return;pending=import('./mama.js').then(async x=>{
+   const item=await x.buildMama({ar:true});mamaUI=item.bind(x.makeMamaUI());root.add(item.root);item.setVisible(false);mama=item;
+  }).catch(e=>{console.error(e);note('โหลดโมเดล Mama Spicy ไม่สำเร็จ');});};
+  const targetList=[{id:'pleng',url:'./target.png',physicalWidth:spec.width},{id:'mama',url:'./mama-target.png',physicalWidth:.3000000119}];
+  const sampleGuide=$('guide').querySelector('img');
+  if(mamaOnly){sampleGuide.src='./mama-target.png';sampleGuide.alt='ภาพสแกน Mama Spicy';}
+  else if(!preview){let n=0;setInterval(()=>{if(!guide.hidden){const p=targetList[++n%2];sampleGuide.src=p.url;sampleGuide.alt=p.id==='mama'?'ภาพสแกน Mama Spicy':'ภาพสแกน Pleng Pry';}},2800);}
   if(preview){guide.hidden=true;$('home').hidden=false;layout();}
   else {
     root.visible=false;
-    ar=new WebARSession({host,renderer,camera,controls:{enabled:false},root,world,target:"./target.png",width:spec.width,
+    ar=new WebARSession({host,renderer,camera,controls:{enabled:false},root,world,target:mamaOnly?"./mama-target.png":"./target.png",width:spec.width,series:mamaOnly?undefined:targetList,onSeriesTarget:id=>{if(chosen!==id){reset();mama?.setVisible(false);chosen=id;note("");}if(id==="mama")getMama();},
       onState:text=>{if(ar?.active)return;if(/Preparing/.test(text))status.textContent='กำลังเปิดกล้อง…';else if(/error|failed|requires|denied|unavailable/i.test(text))report(/denied/i.test(text)?'โปรดอนุญาตใช้กล้อง แล้วแตะเปิดกล้องอีกครั้ง':text);},
       onExit:()=>{reset();guide.hidden=false;scan.hidden=true;root.visible=false;}});
-    await ar.ready;start.disabled=false;status.textContent='เปิดกล้องแล้วเล็งที่ภาพนี้';
+    await ar.ready;start.disabled=false;status.textContent=mamaOnly?'เปิดกล้องแล้วเล็งที่ฝาถ้วย Mama Spicy':'เปิดกล้องแล้วเล็งที่ภาพ Pleng Pry หรือฝาถ้วย Mama Spicy';if(mamaOnly)getMama();
     start.addEventListener('click',async()=>{start.disabled=true;await ar.start(demo?'demo':'camera');start.disabled=false;});
     addEventListener('fhy-camera-frame',()=>{guide.hidden=true;});
   }
@@ -84,10 +133,15 @@ try {
     requestAnimationFrame(tick);
     const dt=Math.min(.1,Math.max(0,(now-last)*.001));last=now;
     if(ar?.active&&(ar.fhyHasCameraFrame||demo))guide.hidden=true;
-    const can=preview||!!(ar?.active&&root.visible);
+    const found=!!(ar?.active&&root.visible), can=preview||(found&&chosen==='pleng');
+    const wantMama=!preview&&found&&chosen==='mama', mamaShowing=wantMama&&!!mama;
+    if(wantMama)getMama();
+    if(wantMama!==hasMama){hasMama=wantMama;if(wantMama&&renderer instanceof CanvasPortal)note('ฉาก Mama Spicy ต้องใช้เบราว์เซอร์ที่รองรับ WebGL');else if(wantMama&&!mama)note('กำลังโหลดโมเดล Mama Spicy…');else note('');}
+    if(mama){mama.setVisible(mamaShowing);mama.showUI(mamaUI,mamaShowing);if(mamaShowing){mama.update(dt);if(!$('notice').hidden)note('');}}
+    mask.visible=can;
     if(!can&&started)reset();
     stage.visible=can&&started;poster.visible=can&&!started;
-    play.hidden=!can||started;mute.hidden=!can||!started;scan.hidden=!(ar?.active&&guide.hidden&&!can);
+    play.hidden=!can||started;mute.hidden=!can||!started;scan.hidden=!(ar?.active&&guide.hidden&&!can&&!wantMama);
     if(can&&!started){
       camera.updateMatrixWorld();root.updateMatrixWorld(true);
       pos.set(playPos.x,playPos.y,playPos.z).applyMatrix4(root.matrixWorld).project(camera);
