@@ -1,6 +1,6 @@
 import * as T from './three.js';
 import {OrbitControls} from './OrbitControls.js';
-import {buildMama,makeMamaUI} from './mama.js';
+import {buildMama,makeMamaUI} from './mama.js?v=cooked-shrimp1';
 const host=document.getElementById('view'),state=document.getElementById('preview-status');
 function addZoomControls(change, reset){
  const bar=document.createElement('div');
@@ -37,10 +37,10 @@ try{
  addEventListener('resize',layout);layout();home();
  const delta=new T.Vector3();
  addZoomControls(factor=>{delta.subVectors(cam.position,controls.target);const d=T.MathUtils.clamp(delta.length()/factor,controls.minDistance,controls.maxDistance);cam.position.copy(controls.target).add(delta.setLength(d));controls.update();},home);
- state.textContent='ลากเพื่อหมุน · จีบนิ้วหรือกด + / − เพื่อซูม · แตะปุ่มเพื่อเล่น';
+ state.textContent='เปิดฝา แล้วกดเติมน้ำร้อนเพื่อดูน้ำซุปกับไอน้ำ';
  let last=performance.now();function frame(t){requestAnimationFrame(frame);mama.update(Math.min(.085,Math.max(0,(t-last)/1000)));last=t;mama.showUI(ui,true);controls.update();renderer.render(world,cam);}requestAnimationFrame(frame);
 }catch(e){
- console.warn(e);const im=new Image();im.className='mama-still';im.alt='ภาพเรนเดอร์จากโมเดล 3D Mama Spicy';im.src='./mama-preview.webp';host.append(im);
+ console.warn(e);const im=new Image();im.className='mama-still';im.alt='ภาพเรนเดอร์จากโมเดล 3D Mama Spicy';im.src='./mama-preview.webp?v=cooked-shrimp1';host.append(im);
  let zoom=1;
  const draw=()=>{im.style.transform='scale('+zoom+')';};
  addZoomControls(factor=>{zoom=Math.max(.8,Math.min(3,zoom*factor));draw();},()=>{zoom=1;draw();});

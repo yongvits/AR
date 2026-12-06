@@ -8,3 +8,13 @@
 .mama-heading{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(15px,env(safe-area-inset-top));z-index:2;pointer-events:none;padding:4px 8px}
 .mama-heading a{pointer-events:auto}.mama-heading h1{margin-top:10px}.mama-heading p{margin-top:5px;color:#ffe0af;font-size:.85rem}
 .mama-still{position:absolute;inset:8% 8% 3%;margin:auto;width:84%;height:89%;object-fit:contain}
+
+
+/* Bigger icons, visible labels and thumb-sized controls. */
+#mama-actions{gap:12px;width:max-content;max-width:calc(100vw - 20px);padding:6px 8px;border-radius:20px;bottom:max(26px,calc(env(safe-area-inset-bottom) + 16px))}
+#mama-actions button{min-width:76px;min-height:75px;padding:6px 10px;border-radius:18px;font-weight:650;line-height:1.15}
+#mama-actions button:has(img){gap:4px}
+#mama-actions button span{font-size:.87rem;line-height:1.12}
+#mama-actions img{width:49px;height:49px}
+#mama-actions button:not(:has(img)){min-width:62px;min-height:56px;font-size:.84rem;padding:9px}
+@media(max-width:365px){#mama-actions{gap:6px;padding:6px 5px}#mama-actions button{min-width:65px;padding:6px 7px}#mama-actions img{width:45px;height:45px}}

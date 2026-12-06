@@ -104,6 +104,7 @@ try {
     if(!preview&&!ar?.root.visible)return;
     const turn=++attempt;
     note('');elapsed=0;started=true;audio.muted=userMuted;
+    window.fhyCapture?.bindAudio(audio);
     audio.play().catch(()=>{if(turn!==attempt)return;reset();note('เล่นเสียงไม่ได้ แตะปุ่มเล่นอีกครั้ง');});
   });
   mute.addEventListener('click',()=>{userMuted=!userMuted;audio.muted=userMuted;mute.setAttribute('aria-pressed',userMuted);mute.setAttribute('aria-label',userMuted?'เปิดเสียง':'ปิดเสียง');mute.textContent=userMuted?'♪̸':'♫';});
@@ -112,7 +113,7 @@ try {
   addEventListener('pagehide',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
   let mama=null,mamaUI=null,chosen=mamaOnly?'mama':'pleng',pending=null,hasMama=false;
   const pleng=[stage,poster,mask];
-  const getMama=()=>{if(pending||mama||renderer instanceof CanvasPortal)return;pending=import('./mama.js').then(async x=>{
+  const getMama=()=>{if(pending||mama||renderer instanceof CanvasPortal)return;pending=import('./mama.js?v=cooked-shrimp1').then(async x=>{
    const item=await x.buildMama({ar:true});mamaUI=item.bind(x.makeMamaUI());root.add(item.root);item.setVisible(false);mama=item;
   }).catch(e=>{console.error(e);note('โหลดโมเดล Mama Spicy ไม่สำเร็จ');});};
   const targetList=[{id:'pleng',url:'./target.png',physicalWidth:spec.width},{id:'mama',url:'./mama-target.png',physicalWidth:.3000000119}];
@@ -173,7 +174,9 @@ try {
         const p=(i+2)%a.frames.length;if(limiter.get(a)!==p){limiter.set(a,p);getTex(a.frames[p]).catch(()=>{});}}
     }
     renderer.render(world,camera);
+    window.fhyCapture?.frame(ar,renderer,now);
   }
   requestAnimationFrame(tick);
   if(qs.has('test'))window.plengQA={spec,ar,root,stage,audio,seq,preview};
 }catch(e){console.error(e);report('เปิดฉาก AR ไม่ได้: '+e.message);}
+
