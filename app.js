@@ -124,10 +124,27 @@ try {
     root.visible=false;
     ar=new WebARSession({host,renderer,camera,controls:{enabled:false},root,world,target:mamaOnly?"./mama-target.png":"./target.png",width:spec.width,series:mamaOnly?undefined:targetList,onSeriesTarget:id=>{if(chosen!==id){reset();mama?.setVisible(false);chosen=id;note("");}if(id==="mama")getMama();},
       onState:text=>{if(ar?.active)return;if(/Preparing/.test(text))status.textContent='กำลังเปิดกล้อง…';else if(/error|failed|requires|denied|unavailable/i.test(text))report(/denied/i.test(text)?'โปรดอนุญาตใช้กล้อง แล้วแตะเปิดกล้องอีกครั้ง':text);},
-      onExit:()=>{reset();guide.hidden=false;scan.hidden=true;root.visible=false;}});
-    await ar.ready;start.disabled=false;status.textContent=mamaOnly?'เปิดกล้องแล้วเล็งที่ฝาถ้วย Mama Spicy':'เปิดกล้องแล้วเล็งที่ภาพ Pleng Pry หรือฝาถ้วย Mama Spicy';if(mamaOnly)getMama();
-    start.addEventListener('click',async()=>{start.disabled=true;await ar.start(demo?'demo':'camera');start.disabled=false;});
+      onExit:()=>{reset();guide.hidden=false;scan.hidden=true;root.visible=false;start.hidden=false;start.disabled=false;}});
+    await ar.ready;if(mamaOnly)getMama();
+    let opening=false;
+    async function openCamera(){
+      if(opening||ar.active||document.hidden)return;
+      opening=true;start.hidden=true;start.disabled=true;
+      try{await ar.start(demo?'demo':'camera');}
+      finally{
+        opening=false;
+        if(!ar.active){
+          if(status.textContent==='กำลังเปิดกล้อง…')status.textContent='เปิดกล้องไม่ได้ โปรดตรวจสิทธิ์กล้องแล้วลองอีกครั้ง';
+          start.hidden=false;start.disabled=false;
+        }
+      }
+    }
+    start.addEventListener('click',openCamera);
     addEventListener('fhy-camera-frame',()=>{guide.hidden=true;});
+    if(document.hidden){
+      const whenVisible=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',whenVisible);void openCamera();}};
+      document.addEventListener('visibilitychange',whenVisible);
+    }else void openCamera();
   }
   function tick(now){
     requestAnimationFrame(tick);
