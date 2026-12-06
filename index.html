@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="th" class="fhy-kiosk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101716"><link rel="icon" href="./target.png"><link rel="apple-touch-icon" href="./target.png"><link rel="stylesheet" href="style.css"><title>Pleng Pry | AR</title></head>
+<body><main id="view" data-fit="cover" aria-label="ฉากเพลงพราย"></main>
+<section id="guide"><h1>Pleng Pry</h1><img src="./target.png" alt="ภาพสแกนเพลงพราย"><p id="status" aria-live="polite">กำลังเตรียมภาพสแกน…</p><button id="start" type="button" disabled>เปิดกล้อง</button><a href="?preview=1">ดูตัวอย่าง</a></section>
+<div id="scan" hidden><span>เล็งกล้องที่ภาพเพลงพราย</span></div>
+<button type="button" id="play" hidden aria-label="เล่นฉากพร้อมเสียง"><img alt=""></button>
+<button type="button" id="mute" hidden aria-label="ปิดเสียง" aria-pressed="false">♫</button>
+<a id="home" href="./" hidden>กลับไปสแกน</a>
+<div role="status" id="notice" hidden></div>
+<script type="module" src="app.js"></script></body></html>

@@ -1,0 +1,4 @@
+TraceAR 0.2.1 by Ahmet Güleş, MIT License.
+Source: https://github.com/CagKebabi/TraceAR
+Vendored WASM and JavaScript bindings from @tracear/sdk@0.2.1.
+The FHY worker adapter is separate application code.
