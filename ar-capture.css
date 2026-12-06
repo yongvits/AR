@@ -19,3 +19,7 @@
 /* Keep the capture dock and save sheet above Mama's own scene navigation. */
 body:has(#mama-actions:not([hidden])) .fhy-capture .fhy-capture-dock{bottom:calc(env(safe-area-inset-bottom,0px) + 78px)}
 body:has(#mama-actions:not([hidden])) .fhy-capture .fhy-capture-result{bottom:calc(env(safe-area-inset-bottom,0px) + 78px)}
+
+.fhy-capture .fhy-video{position:absolute;top:13px;right:calc(50% + 46px);display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;border:1px solid #ffffff65;border-radius:12px;background:#151619ed;color:#fff;font-size:12px;touch-action:manipulation}
+.fhy-capture .fhy-video i{width:8px;height:8px;border-radius:50%;background:#ff5662}
+.fhy-capture.is-recording .fhy-video i{border-radius:2px}

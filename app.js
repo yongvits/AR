@@ -2,11 +2,11 @@ import { unzipSync } from './fflate.js';
 import * as T from './three.js';
 import { WebARSession } from './series-session.js';
 const $=id=>document.getElementById(id);
-const host=$('view'), guide=$('guide'), status=$('status'), start=$('start'), play=$('play'), scan=$('scan'), mute=$('mute');
+const host=$('view'), guide=$('guide'), status=$('status'), start=$('start'), play=$('play'), mute=$('mute');
 const qs=new URLSearchParams(location.search), preview=qs.has('preview'), demo=qs.has('demo'), mamaOnly=qs.has('mama');
 let ar, audio, renderer;
 class CanvasPortal {
-  constructor(){this.domElement=document.createElement('canvas');this.ctx=this.domElement.getContext('2d');this.ratio=1;this.color=null;this.p=new T.Vector3();}
+  constructor(){this.software=true;this.domElement=document.createElement('canvas');this.ctx=this.domElement.getContext('2d');this.ratio=1;this.color=null;this.p=new T.Vector3();}
   setPixelRatio(x){this.ratio=Math.min(1.35,x);}
   getPixelRatio(){return this.ratio;}
   setClearColor(x,a=1){this.color=a?new T.Color(x).getStyle():null;}
@@ -125,7 +125,7 @@ try {
     root.visible=false;
     ar=new WebARSession({host,renderer,camera,controls:{enabled:false},root,world,target:mamaOnly?"./mama-target.png":"./target.png",width:spec.width,series:mamaOnly?undefined:targetList,onSeriesTarget:id=>{if(chosen!==id){reset();mama?.setVisible(false);chosen=id;note("");}if(id==="mama")getMama();},
       onState:text=>{if(ar?.active)return;if(/Preparing/.test(text))status.textContent='กำลังเปิดกล้อง…';else if(/error|failed|requires|denied|unavailable/i.test(text))report(/denied/i.test(text)?'โปรดอนุญาตใช้กล้อง แล้วแตะเปิดกล้องอีกครั้ง':text);},
-      onExit:()=>{reset();guide.hidden=false;scan.hidden=true;root.visible=false;start.hidden=false;start.disabled=false;}});
+      onExit:()=>{reset();guide.hidden=false;root.visible=false;start.hidden=false;start.disabled=false;}});
     await ar.ready;if(mamaOnly)getMama();
     let opening=false;
     async function openCamera(){
@@ -159,7 +159,7 @@ try {
     mask.visible=can;
     if(!can&&started)reset();
     stage.visible=can&&started;poster.visible=can&&!started;
-    play.hidden=!can||started;mute.hidden=!can||!started;scan.hidden=!(ar?.active&&guide.hidden&&!can&&!wantMama);
+    play.hidden=!can||started;mute.hidden=!can||!started;
     if(can&&!started){
       camera.updateMatrixWorld();root.updateMatrixWorld(true);
       pos.set(playPos.x,playPos.y,playPos.z).applyMatrix4(root.matrixWorld).project(camera);

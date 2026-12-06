@@ -2,20 +2,20 @@
   const home = document.documentElement;
   const host = document.getElementById('view');
   if (!host) return;
-  const targetFPS=30;
+  const targetFPS=30, minRecordMs=500;
   const captureName=home.dataset?.captureName || 'Mushroom-AR';
   const layer = document.createElement('section');
   layer.className='fhy-capture'; layer.hidden=true; layer.setAttribute('aria-label','AR capture');
-  layer.innerHTML='<p class="fhy-rec-time" hidden></p><div class="fhy-capture-dock" hidden><button class="fhy-shutter" type="button" aria-label="Tap for photo. Hold to record."><span></span></button><button class="fhy-last" type="button" hidden>Last capture</button><p class="fhy-capture-hint">Tap for photo · Hold to record</p></div><div class="fhy-capture-result" hidden><button class="fhy-save" type="button">Save to Photos</button><button class="fhy-dismiss" type="button" aria-label="Close save prompt">×</button><span class="fhy-result-label" role="status" hidden></span></div>';
+  layer.innerHTML='<p class="fhy-rec-time" hidden></p><div class="fhy-capture-dock" hidden><button class="fhy-shutter" type="button" aria-label="Tap for photo. Hold to record."><span></span></button><button class="fhy-video" type="button" aria-label="Start video recording"><i aria-hidden="true"></i><span>REC</span></button><button class="fhy-last" type="button" hidden>Last capture</button><p class="fhy-capture-hint">Tap for photo · Hold to record</p></div><div class="fhy-capture-result" hidden><button class="fhy-save" type="button">Save to Photos</button><button class="fhy-dismiss" type="button" aria-label="Close save prompt">×</button><span class="fhy-result-label" role="status" hidden></span></div>';
   document.body.append(layer);
   const $ = (s) => layer.querySelector(s);
   const dock=$('.fhy-capture-dock'),shutter=$('.fhy-shutter'),hint=$('.fhy-capture-hint'),timer=$('.fhy-rec-time');
   const result=$('.fhy-capture-result'),label=$('.fhy-result-label'),save=$('.fhy-save');
-  const last=$('.fhy-last');
+  const last=$('.fhy-last'),videoButton=$('.fhy-video');
   const ua=navigator.userAgent||'';
   const ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const safari=ios||(/Safari/.test(ua)&&!/Chrome|Chromium|Edg|OPR/.test(ua));
-  let audio=null, music=null, musicDestination=null, cameraLive=false;
+  let audio=null, music=null, musicElement=null, musicDestination=null, cameraLive=false;
   // Same-origin effect audio only. No microphone request and no capture of other tabs.
   function audioDestination(){
     if(audio&&!musicDestination)musicDestination=audio.createMediaStreamDestination?.() || null;
@@ -31,7 +31,7 @@
       const source=audio.createMediaElementSource(element);
       source.connect(gain);gain.connect(audio.destination);
       const update=()=>{gain.gain.value=element.muted?0:element.volume;};
-      update();element.addEventListener('volumechange',update);music=source;
+      update();element.addEventListener('volumechange',update);music=source;musicElement=element;
       gain.connect(musicDestination);
     }catch{}
   }
@@ -58,7 +58,7 @@
   }
   const output=document.createElement('canvas'),ctx=output.getContext('2d',{alpha:false});
   const photoHint='Tap for photo · Hold to record';
-  let hideTimer,holdTimer,press=null,pending='',work=false,file=null,rec=null,stream=null,parts=[],startTime=0,lastFrame=-Infinity,finalizing=false,aspect=0,toastTimer=0;
+  let hideTimer,holdTimer,press=null,pending='',work=false,file=null,rec=null,stream=null,parts=[],startTime=0,lastFrame=-Infinity,finalizing=false,aspect=0,toastTimer=0,stopTimer=0,finishTimer=0,queuedStop=false;
 
   const live=()=>cameraLive&&!document.hidden;
   const videoSupported=()=>typeof output.captureStream==='function'&&typeof MediaRecorder==='function';
@@ -116,31 +116,44 @@
     layer.classList.toggle('is-recording',on);timer.hidden=!on;
     hint.hidden=on;
     last.hidden=on||!file;
+    videoButton.setAttribute('aria-label',on?'Stop video recording':'Start video recording');
+    videoButton.lastElementChild.textContent=on?'STOP':'REC';
     if(on){timer.textContent='0:00';dock.hidden=false;layer.hidden=false;}
   }
-  function stopRecording(){
+  function stopRecording(force=false){
     if(!rec)return;
-    const active=rec;rec=null;finalizing=true;
+    if(!force){
+      const remaining=minRecordMs-(performance.now()-startTime);
+      if(remaining>0){clearTimeout(stopTimer);stopTimer=setTimeout(()=>stopRecording(true),remaining);return;}
+    }
+    clearTimeout(stopTimer);
+    const active=rec;rec=null;finalizing=true;queuedStop=false;
     updateRecording(false);if(!document.hidden)cue('stop');
-    if(active.state!=='inactive'){try{active.stop();}catch{stream?.getTracks().forEach(t=>t.stop());stream=null;finalizing=false;toast('Could not stop recording.');}}
+    // A broken encoder must not leave the capture UI stuck forever.
+    finishTimer=setTimeout(()=>active.onstop(),3000);
+    if(active.state!=='inactive'){try{active.stop();}catch{active.onstop();}}
   }
   function startRecording(now){
-    if(!videoSupported()){toast('This browser can take photos but cannot record video.');return;}
+    if(!videoSupported()){toast('Open in Safari to record video.');return false;}
     const formats=withAudio=>safari
-      ? [withAudio?'video/mp4;codecs=avc1.42001f,mp4a.40.2':'video/mp4;codecs=avc1.42001f','video/mp4','video/webm','']
+      ? ['video/mp4',withAudio?'video/mp4;codecs="avc1.42001f,mp4a.40.2"':'video/mp4;codecs="avc1.42001f"','']
       : [withAudio?'video/webm;codecs=vp8,opus':'video/webm;codecs=vp8','video/webm','video/mp4',''];
     try{
       stream=output.captureStream(targetFPS);
+      if(!stream.getVideoTracks().some(t=>t.readyState!=='ended'))throw Error('No canvas video track');
       let chosen, track=null;
       try{
-        track=audioDestination()?.stream.getAudioTracks()[0]?.clone() || null;
-        if(track){if(stream.addTrack)stream.addTrack(track);else{track.stop();track=null;}}
+        // Only attach a live effect-audio track. Mama has no audio stream to encode.
+        if(music&&musicElement&&!musicElement.paused&&!musicElement.muted&&audio?.state==='running'){
+          track=musicDestination?.stream.getAudioTracks()[0]?.clone() || null;
+          if(track){if(stream.addTrack)stream.addTrack(track);else{track.stop();track=null;}}
+        }
       }catch{track?.stop();track=null;}
       const tryRecord=withAudio=>{
         for(const type of formats(withAudio)){
           if(type&&MediaRecorder.isTypeSupported&&!MediaRecorder.isTypeSupported(type))continue;
           try{
-            const recorder=new MediaRecorder(stream,{...(type?{mimeType:type}:{}),videoBitsPerSecond:5000000});
+            const recorder=new MediaRecorder(stream,type?{mimeType:type}:undefined);
             recorder.start();return recorder;
           }catch{}
         }
@@ -149,18 +162,25 @@
       chosen=tryRecord(!!track);
       if(!chosen&&track){stream.removeTrack(track);track.stop();chosen=tryRecord(false);}
       if(!chosen)throw Error('Recorder not supported');
+      const recordingStream=stream;
+      let finished=false;
       rec=chosen;parts=[];startTime=now;lastFrame=now;aspect=host.clientWidth/host.clientHeight;
-      chosen.ondataavailable=e=>{if(e.data?.size)parts.push(e.data);};
-      chosen.onerror=()=>{if(rec)stopRecording();};
+      chosen.ondataavailable=e=>{if(!finished&&e.data?.size)parts.push(e.data);};
+      chosen.onerror=()=>{if(rec===chosen)stopRecording(true);};
       chosen.onstop=()=>{
-        stream?.getTracks().forEach(t=>t.stop());stream=null;finalizing=false;
-        const mime=parts.find(b=>/^video\//i.test(b.type))?.type||chosen.mimeType||'video/mp4';
+        if(finished)return;
+        finished=true;clearTimeout(finishTimer);clearTimeout(stopTimer);
+        if(rec===chosen){rec=null;updateRecording(false);}
+        recordingStream.getTracks().forEach(t=>t.stop());stream=null;finalizing=false;queuedStop=false;
+        const mime=parts.find(b=>/^video\//i.test(b.type))?.type||chosen.mimeType||(safari?'video/mp4':'video/webm');
         const blob=new Blob(parts,{type:mime});parts=[];
-        if(blob.size>0)holdCapture(blob);else toast('No video was recorded. Hold the shutter and try again.');
+        if(blob.size>0)holdCapture(blob);else toast('No video was recorded. Tap REC and try again.');
       };
-      updateRecording(true);cue('start');
+      updateRecording(true);cue('start');return true;
     }catch{
-      stream?.getTracks().forEach(t=>t.stop());stream=null;rec=null;toast('Could not record video in this browser.');
+      stream?.getTracks().forEach(t=>t.stop());stream=null;rec=null;queuedStop=false;
+      toast('Could not start video. Try opening this link in Safari.');
+      return false;
     }
   }
   function takePhoto(){
@@ -191,6 +211,13 @@
     return true;
   }
   host.addEventListener('click',()=>{if(live()){unlockAudio();reveal();}});
+  videoButton.addEventListener('click',e=>{
+    e.stopPropagation();
+    if(!live()||finalizing||work)return;
+    unlockAudio();clearTimeout(hideTimer);clearTimeout(toastTimer);
+    if(rec){stopRecording();return;}
+    if(!pending){pending='video-toggle';queuedStop=false;}
+  });
   shutter.addEventListener('contextmenu',e=>e.preventDefault());
   shutter.addEventListener('pointerdown',e=>{
     if(!live()||press||pending||work||finalizing||e.button!==0)return;
@@ -200,7 +227,7 @@
     holdTimer=setTimeout(()=>{
       if(!press||!live())return;
       press.held=true;
-      if(videoSupported())pending='video';else toast('This browser can take photos but cannot record video.');
+      if(videoSupported())pending='video';else toast('Open in Safari to record video.');
     },360);
   });
   function released(e,cancelled=false){
@@ -210,7 +237,8 @@
     if(rec){stopRecording();return;}
     if(finalizing)return;
     if(cancelled){pending='';reveal();return;}
-    if(!was.held||pending==='video')pending='photo';
+    if(!was.held)pending='photo';
+    else if(pending==='video')queuedStop=true;
   }
   shutter.addEventListener('pointerup',e=>released(e));
   shutter.addEventListener('pointercancel',e=>released(e,true));
@@ -220,9 +248,9 @@
     if(e.detail===0&&live()&&!pending&&!work&&!finalizing&&!rec)pending='photo';
   });
   document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden)return;clearTimeout(holdTimer);press=null;pending='';stopRecording();dock.hidden=true;
+    if(!document.hidden)return;clearTimeout(holdTimer);press=null;pending='';queuedStop=false;stopRecording(true);dock.hidden=true;
   });
-  window.addEventListener('pagehide',()=>{stopRecording();});
+  window.addEventListener('pagehide',()=>{stopRecording(true);});
   window.fhyCapture={
     bindAudio,
     frame(ar,renderer,now){
@@ -230,22 +258,28 @@
       const first=ready&&!cameraLive;cameraLive=ready;
       if(first&&!document.hidden)reveal();
       if(!live()){
-        if(rec)stopRecording();
-        clearTimeout(holdTimer);press=null;pending='';dock.hidden=true;
+        if(rec)stopRecording(true);
+        clearTimeout(holdTimer);press=null;pending='';queuedStop=false;dock.hidden=true;
         return;
       }
       if(!pending&&!rec)return;
-      if(rec&&(now-startTime>=30000||Math.abs(host.clientWidth/host.clientHeight-aspect)>.22)){stopRecording();return;}
+      if(rec&&(now-startTime>=30000||Math.abs(host.clientWidth/host.clientHeight-aspect)>.22)){stopRecording(true);return;}
       if(rec&&now-lastFrame<32)return;
       try {
         if(!composite(ar,renderer))return;
         if(pending==='photo'){pending='';takePhoto();}
-        if(pending==='video'){pending='';if(press?.held)startRecording(now);}
+        if(pending==='video-toggle'||pending==='video'){
+          const allowed=pending==='video-toggle'||press?.held||queuedStop;
+          const stopAfterStart=queuedStop;
+          pending='';queuedStop=false;
+          if(allowed&&startRecording(now)&&stopAfterStart)stopRecording();
+        }
         if(rec){
-          lastFrame=now;stream?.getVideoTracks()[0]?.requestFrame?.();
+          lastFrame=now; // captureStream(30) sends painted frames without optional requestFrame().
+
           const seconds=Math.floor((now-startTime)/1000);timer.textContent='0:'+String(seconds).padStart(2,'0');
         }
-      }catch{pending='';if(rec)stopRecording();else toast('Could not capture AR.');}
+      }catch{pending='';if(rec)stopRecording(true);else toast('Could not capture AR.');}
     }
   };
 })();
