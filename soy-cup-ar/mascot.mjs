@@ -45,6 +45,7 @@ export function makeScene(canvas){
   }
   return ids;
  }
+ const gold=[211,132,5],goldRim=[154,90,22];
  function fullCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
  img.onload=()=>{
   const w=img.naturalWidth,h=img.naturalHeight,src=fullCanvas(w,h),s=src.getContext('2d',{willReadFrequently:true});
@@ -56,8 +57,8 @@ export function makeScene(canvas){
   const fill=(layer,i,a,brightness)=>{
    if(a===0)return;
    const f=layer.face.data,r=layer.rim.data;
-   f[i]=211+brightness;f[i+1]=132+brightness*.74;f[i+2]=5+brightness*.18;f[i+3]=a;
-   r[i]=154;r[i+1]=90;r[i+2]=22;r[i+3]=a;
+   f[i]=gold[0]+brightness;f[i+1]=gold[1]+brightness*.74;f[i+2]=gold[2]+brightness*.18;f[i+3]=a;
+   r[i]=goldRim[0];r[i+1]=goldRim[1];r[i+2]=goldRim[2];r[i+3]=a;
   };
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const i=y*w+x,px=x*252/w,py=y*356/h;
@@ -99,9 +100,9 @@ export function makeScene(canvas){
   };
   for(const [name,x,y] of [['happyL',126,218],['happyR',169,212]]){
    const path=new Path2D();path.moveTo(x-7,y+2);path.quadraticCurveTo(x,y-7,x+7,y+2);
-   strips[name]=pathSprite(path,'#ad640b','#77400c',3.3);
+   strips[name]=pathSprite(path,`rgb(${gold.join(',')})`,`rgb(${goldRim.join(',')})`,3.3);
   }
-  strips.mouth=pathSprite(new Path2D('M122 227 Q146 235 170 225 C166 253 132 257 122 227Z'),'#99500c','#653409');
+  strips.mouth=pathSprite(new Path2D('M122 227 Q146 235 170 225 C166 253 132 257 122 227Z'),`rgb(${gold.join(',')})`,`rgb(${goldRim.join(',')})`);
   ready=true;
  };
  img.src='./target.webp';
