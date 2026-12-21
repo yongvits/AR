@@ -1,4 +1,4 @@
-import {makeBubbleField,projectBubbles} from './bubbles.mjs?v=1.6';
+import {makeBeanField,projectBeans} from './soy-beans.mjs?v=1.7';
 import {smooth} from './motion.mjs?v=1.6';
 // Art is partitioned from the original isolated print, not redrawn.
 export function makeScene(canvas){
@@ -53,7 +53,7 @@ export function makeScene(canvas){
   ready=true;
  };
  img.src='./target.webp';
- const bubbleField=makeBubbleField();
+ const beanField=makeBeanField();
  function draw({w,h,x,y,scale,ang,t,visible,live,yaw=0,pitch=0,opacity=1,dt=16.7}){
   if(w!==viewW||h!==viewH){viewW=w;viewH=h;canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
@@ -63,9 +63,9 @@ export function makeScene(canvas){
   const grow=.76+.24*p+.048*over;
   const fw=scale*1.65*grow,fh=fw*356/252,lift=still?0:(1-p)*scale*.35+Math.sin(t*1.84)*scale*.030*p;
   const atY=Math.max(y,fh*.5+10)+lift;
-  const particles=still?[]:projectBubbles(t,fw,fh,x,atY,ang+sway,yaw,pitch,live).map(p=>({...p,alpha:p.alpha*opacity}));
-  bubbleField.observeFrame(dt,particles.length>0);
-  bubbleField.draw(ctx,w,h,particles,false);
+  const particles=still?[]:projectBeans(t,fw,fh,x,atY,ang+sway,yaw,pitch,live).map(p=>({...p,alpha:p.alpha*opacity}));
+  beanField.observeFrame(dt,particles.length>0);
+  beanField.draw(ctx,w,h,particles,false);
   ctx.save();ctx.globalAlpha=opacity;ctx.translate(x,atY);ctx.rotate(ang+sway);
   const turn=Math.abs(yaw)+Math.abs(pitch)>.012;
   const cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
@@ -99,8 +99,8 @@ export function makeScene(canvas){
    layer(part,{x:[31,119,200][i],y:299,dy:still?0:6*settle(lag,.68)-pulse,depth:8+i+2*over});
   });
   ctx.restore();
-  bubbleField.draw(ctx,w,h,particles,true);
-  if(particles.length&&canvas.dataset.bubbleRenderer!==bubbleField.mode)canvas.dataset.bubbleRenderer=bubbleField.mode;
+  beanField.draw(ctx,w,h,particles,true);
+  if(particles.length&&canvas.dataset.beanRenderer!==beanField.mode)canvas.dataset.beanRenderer=beanField.mode;
  }
  return {draw};
 }
