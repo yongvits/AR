@@ -127,10 +127,9 @@ export function makeScene(canvas){
    for(const [ex,ey] of [[126,218],[169,212]]){
     ctx.beginPath();ctx.moveTo(ex-7,ey+2);ctx.quadraticCurveTo(ex,ey-7,ex+7,ey+2);ctx.stroke();
    }
-   ctx.translate(146,236);const pop=still?1:.72+.28*grin;ctx.scale(pop,pop);
+   ctx.translate(146,231);const pop=2*(still?1:.72+.28*grin);ctx.scale(pop,pop);
    ctx.beginPath();ctx.moveTo(-12,-2);ctx.quadraticCurveTo(0,2,12,-3);
    ctx.bezierCurveTo(10,11,-7,13,-12,-2);ctx.closePath();ctx.fill();
-   ctx.beginPath();ctx.moveTo(-8,1);ctx.quadraticCurveTo(0,5,8,0);ctx.strokeStyle='#f7d381';ctx.lineWidth=1.25;ctx.stroke();
    ctx.restore();
   }
   ['typeA','typeB','typeC'].forEach((part,i)=>{
