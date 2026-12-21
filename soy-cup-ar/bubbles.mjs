@@ -1,9 +1,10 @@
+import {smooth} from './motion.mjs?v=1.6';
 import * as T from './three/three.module.min.js';
 
 // Bubble centers and radii live in 3D. The logo is at z=0; passes occlude
 // near/far bubbles correctly without applying a different tracker to the logo.
 const seeds=Array.from({length:14},(_,i)=>({
- side:i%2?1:-1,phase:((i*59)%127)/127,period:2.8+((i*7)%10)*.19,
+ side:i%2?1:-1,phase:((i*59)%127)/127,period:3.55+((i*7)%10)*.24,
  lane:((i*11)%19)/19,size:((i*13)%17)/17,depth:((i*23+6)%29)/28-.5
 }));
 const clamp=(x)=>Math.max(0,Math.min(1,x));
@@ -11,7 +12,7 @@ export function projectBubbles(t,width,height,x,y,roll,yaw,pitch,live){
  const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
  return seeds.map((seed,i)=>{
    const p=(t/seed.period+seed.phase)%1;
-   const xx=(seed.side*(.29+seed.lane*.45)+Math.sin(p*8+seed.phase*6)*.055)*width;
+   const xx=(seed.side*(.29+seed.lane*.45)+Math.sin(p*6.2+seed.phase*6)*.055)*width;
    const yy=(.48-p*1.15)*height;
    const zz=(seed.depth*.94+Math.sin(p*6.5+i)*.09)*width;
    const px=c*xx+s*zz, z1=-s*xx+c*zz;
@@ -19,7 +20,7 @@ export function projectBubbles(t,width,height,x,y,roll,yaw,pitch,live){
    const scale=1+Math.max(-.25,Math.min(.25,z/Math.max(1,width)*.25));
    return {x:x+cr*px-sr*py,y:y+sr*px+cr*py,z,
     radius:Math.max(1.3,width*(.020+seed.size*.028)*(1+.11*p)*scale),
-    alpha:Math.max(0,Math.min(p*7,(1-p)*8,Math.min(t*3,1)))*(live?.93:.84)};
+    alpha:(smooth(0,.18,p)*(1-smooth(.78,1,p))*smooth(0,.56,t))*(live?.93:.84)};
  });
 }
 const vertex=`
@@ -79,13 +80,13 @@ function rayTexture(){
  ctx.putImageData(im,0,0);return out;
 }
 export function makeBubbleField(){
- let gpu=null,sprite=null,attempt=false;
+ let gpu=null,sprite=null,attempt=false,slow=0;
  function init(){
    if(attempt)return;attempt=true;
    try{gpu=meshRenderer();gpu.out.addEventListener('webglcontextlost',()=>{gpu=null;});}
    catch {gpu=null;}
  }
- return {get mode(){return gpu?'mesh':'ray';},draw(ctx,w,h,bubbles,front){
+ return {observeFrame(dt,active){if(!gpu||!active)return;slow=dt>26?slow+1:Math.max(0,slow-1);if(slow>=15)gpu=null;},get mode(){return gpu?'mesh':'ray';},draw(ctx,w,h,bubbles,front){
    if(!bubbles.length)return; init();
    if(gpu){
      try{gpu.paint(w,h,bubbles,front);ctx.drawImage(gpu.out,0,0,w,h);return;}

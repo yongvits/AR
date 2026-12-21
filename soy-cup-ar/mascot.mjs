@@ -1,4 +1,5 @@
-import {makeBubbleField,projectBubbles} from './bubbles.mjs?v=1.5';
+import {makeBubbleField,projectBubbles} from './bubbles.mjs?v=1.6';
+import {smooth} from './motion.mjs?v=1.6';
 // Art is partitioned from the original isolated print, not redrawn.
 export function makeScene(canvas){
  const ctx=canvas.getContext('2d',{alpha:true});
@@ -53,24 +54,28 @@ export function makeScene(canvas){
  };
  img.src='./target.webp';
  const bubbleField=makeBubbleField();
- function draw({w,h,x,y,scale,ang,t,visible,live,yaw=0,pitch=0}){
+ function draw({w,h,x,y,scale,ang,t,visible,live,yaw=0,pitch=0,opacity=1,dt=16.7}){
   if(w!==viewW||h!==viewH){viewW=w;viewH=h;canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   if(!ready||!visible)return;
-  const still=reduce.matches,p=still?1:Math.min(t/.78,1),sway=still?0:Math.sin(t*2.1)*.026*p;
-  const grow=.70+.30*(1-Math.pow(1-p,3))+.095*Math.sin(p*Math.PI);
-  const fw=scale*1.65*grow,fh=fw*356/252,lift=still?0:(1-p)*scale*.52+Math.sin(t*2.25)*scale*.045*p;
+  const still=reduce.matches,p=still?1:smooth(0,.92,t),sway=still?0:Math.sin(t*1.60)*.019*p;
+  const over=still?0:smooth(.24,.56,t)*(1-smooth(.56,1.18,t));
+  const grow=.76+.24*p+.048*over;
+  const fw=scale*1.65*grow,fh=fw*356/252,lift=still?0:(1-p)*scale*.35+Math.sin(t*1.84)*scale*.030*p;
   const atY=Math.max(y,fh*.5+10)+lift;
-  const particles=still?[]:projectBubbles(t,fw,fh,x,atY,ang+sway,yaw,pitch,live);
+  const particles=still?[]:projectBubbles(t,fw,fh,x,atY,ang+sway,yaw,pitch,live).map(p=>({...p,alpha:p.alpha*opacity}));
+  bubbleField.observeFrame(dt,particles.length>0);
   bubbleField.draw(ctx,w,h,particles,false);
-  ctx.save();ctx.translate(x,atY);ctx.rotate(ang+sway);
+  ctx.save();ctx.globalAlpha=opacity;ctx.translate(x,atY);ctx.rotate(ang+sway);
   const turn=Math.abs(yaw)+Math.abs(pitch)>.012;
   const cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
   ctx.transform(cy,sp*Math.sin(yaw),0,cp,0,0);
   ctx.scale(fw/252,fh/356);ctx.translate(-126,-178);
-  const settle=(start,len)=>{const k=Math.max(0,Math.min(1,(t-start)/len));return (1-k)*(1-k);};
-  function layer(name,{x=126,y=178,dy=0,rot=0,sy=1,shadow=true}={}){
-   const v=strips[name];ctx.save();ctx.translate(x,y+dy);ctx.rotate(rot);ctx.scale(1,sy);ctx.translate(-x,-y);
+  const settle=(start,len)=>1-smooth(start,start+len,t);
+  function layer(name,{x=126,y=178,dy=0,rot=0,sy=1,shadow=true,depth=0}={}){
+   const v=strips[name];ctx.save();const localAlpha=ctx.globalAlpha;
+   const dxz=Math.tan(yaw)*depth,dyz=-Math.tan(pitch)*depth/cy;
+   ctx.translate(x+dxz,y+dy+dyz);ctx.rotate(rot);const relief=1+depth*.0016;ctx.scale(relief,sy*relief);ctx.translate(-x,-y);
    if(turn&&shadow){
     const dx=-Math.tan(yaw)*sy,dy=Math.tan(pitch)/cy;
     const thickness=name.startsWith('eye')?3:9;
@@ -78,20 +83,21 @@ export function makeScene(canvas){
    } else if(shadow){
     ctx.shadowColor='rgba(93,52,21,.25)';ctx.shadowBlur=6;ctx.shadowOffsetY=2.6;
     ctx.drawImage(v.rim,1.7,2.8,252,356);ctx.shadowBlur=0;ctx.shadowOffsetY=0;
-    ctx.globalAlpha=.76;ctx.drawImage(v.rim,.85,1.25,252,356);ctx.globalAlpha=1;
+    ctx.globalAlpha=.76*localAlpha;ctx.drawImage(v.rim,.85,1.25,252,356);ctx.globalAlpha=localAlpha;
    }
    ctx.drawImage(v.face,0,0,252,356);ctx.restore();
   }
-  ['typeA','typeB','typeC'].forEach((part,i)=>{
-   const pulse=still?0:Math.pow(Math.max(0,Math.sin(t*2.55-i*.82)),4)*(t>1.1?1.35:.4);
-   layer(part,{x:[31,119,200][i],y:299,dy:still?0:6.5*settle(.13+i*.09,.61)-pulse});
-  });
   layer('head');
-  const cap=still?0:Math.sin(t*2.44)*.83-Math.sin(p*Math.PI)*3.5;
-  layer('hat',{x:112,y:145,dy:cap,rot:still?0:-Math.sin(t*2.44)*.012});
-  const blink=still?0:Math.pow(Math.max(0,Math.cos((t-1.12)*1.80)),82), eye=1-.92*blink;
-  layer('eyeL',{x:126,y:218,sy:eye,shadow:blink<.25});
-  layer('eyeR',{x:169,y:212,sy:eye,shadow:blink<.25});
+  const cap=still?0:Math.sin(t*2.15)*.85*p-3.5*over;
+  layer('hat',{x:112,y:145,dy:cap,rot:still?0:-Math.sin(t*2.15)*.011*p,depth:6+2*over});
+  const blink=still?0:Math.pow(Math.max(0,Math.cos((t-1.12)*1.41)),52)*smooth(.6,.96,t), eye=1-.88*blink;
+  layer('eyeL',{x:126,y:218,sy:eye,shadow:blink<.34,depth:8});
+  layer('eyeR',{x:169,y:212,sy:eye,shadow:blink<.34,depth:8});
+  ['typeA','typeB','typeC'].forEach((part,i)=>{
+   const lag=.16+i*.105;
+   const pulse=still?0:Math.pow(Math.max(0,Math.sin(t*1.99-i*.71)),4)*smooth(.72,1.45,t)*.94;
+   layer(part,{x:[31,119,200][i],y:299,dy:still?0:6*settle(lag,.68)-pulse,depth:8+i+2*over});
+  });
   ctx.restore();
   bubbleField.draw(ctx,w,h,particles,true);
   if(particles.length&&canvas.dataset.bubbleRenderer!==bubbleField.mode)canvas.dataset.bubbleRenderer=bubbleField.mode;
