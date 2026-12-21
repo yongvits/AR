@@ -115,7 +115,7 @@ export function makeScene(canvas){
   const over=still?0:smooth(.24,.56,t)*(1-smooth(.56,1.18,t));
   const grow=.76+.24*p+.048*over;
   const fw=scale*1.65*grow,fh=fw*356/252,lift=still?0:(1-p)*scale*.35+Math.sin(t*1.84)*scale*.030*p;
-  const atY=Math.max(y,fh*.5+10)+lift;
+  const atY=(live?y:Math.max(y,fh*.5+10))+lift;
   hit=opacity>.4?{x,y:atY,roll:ang+sway,yaw,pitch,fw,fh}:null;
   const grin=smileEnvelope(smileAge);
   const smileState=grin>.015?'on':'off';if(canvas.dataset.smile!==smileState)canvas.dataset.smile=smileState;
