@@ -1,55 +1,42 @@
-import * as T from './three/three.module.min.js';
-const palette={gold:0xf0a820,honey:0xffc449,dark:0x673719,skin:0xffeebe,cream:0xfff6df,pink:0xf9a273};
+// Draw the actual guide artwork as an upright, unmirrored relief.
 export function makeScene(canvas){
- const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true}); renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.65));
- // X/Y are screen pixels and scale applies to 3D depth as well. Keep the entire mascot in front of the near plane.
- const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,1,2048);cam.position.z=1024;
- const hemi=new T.HemisphereLight(0xfff5db,0xc78446,2.2);scene.add(hemi);
- const light=new T.DirectionalLight(0xfff8e6,3);light.position.set(-3,5,7);scene.add(light);
- const pivot=new T.Group(), body=new T.Group();pivot.add(body);scene.add(pivot);
- const mats={};for(const [k,color] of Object.entries(palette))mats[k]=new T.MeshStandardMaterial({color,roughness:.72});
- const ball=new T.SphereGeometry(1,26,18);
- function ell(p,k,x,y,z,a,b,c){const m=new T.Mesh(ball,mats[k]);m.position.set(x,y,z);m.scale.set(a,b,c);p.add(m);return m;}
- function path(p,k,points,r){const curve=new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x,y,z)));const mesh=new T.Mesh(new T.TubeGeometry(curve,20,r,8,false),mats[k]);p.add(mesh);return mesh;}
- const head=new T.Group();head.position.y=.31;body.add(head);
- ell(head,'gold',0,.1,0,.81,.73,.47);
- ell(head,'skin',.09,-.04,.35,.56,.48,.23);
- ell(head,'gold',-.52,.06,.24,.26,.53,.30).rotation.z=.10;
- ell(head,'gold',.58,.06,.20,.25,.49,.29).rotation.z=-.16;
- for(let i=0;i<5;i++){const x=-.38+i*.19;ell(head,'gold',x,.34+.06*Math.abs(x),.47,.20,.22-.02*(i%2),.15).rotation.z=-.16;}
- const bean=new T.Group();bean.position.set(-.06,.76,.03);bean.rotation.z=.27;head.add(bean);
- ell(bean,'dark',0,0,-.035,.76,.47,.29);ell(bean,'honey',0,.03,.02,.72,.44,.32);
- path(bean,'cream',[[-.53,-.08,.25],[-.42,-.27,.232],[.02,-.34,.234],[.44,-.22,.25],[.60,.005,.238],[.46,.225,.252],[.18,.31,.255]],.036);
- ell(bean,'cream',-.38,.20,.239,.14,.052,.041).rotation.z=.46;
- const eyes=[ell(head,'dark',-.14,.012,.565,.070,.103,.028),ell(head,'dark',.32,.032,.568,.070,.103,.028)];
- [[-.14,.012],[.32,.032]].forEach(([x,y])=>{ell(head,'cream',x-.020,y+.026,.592,.018,.024,.011);path(head,'dark',[[x-.067,y+.148,.55],[x,y+.179,.56],[x+.06,y+.15,.55]],.017);});
- const glints=head.children.filter(m=>m.material===mats.cream && m.geometry===ball);
- ell(head,'pink',-.25,-.138,.549,.077,.039,.027);ell(head,'pink',.42,-.11,.546,.077,.039,.027);
- path(head,'dark',[[-.002,-.146,.568],[.084,-.191,.570],[.165,-.146,.568]],.018);
- ell(body,'cream',0,-.55,0,.48,.43,.31);ell(body,'gold',0,-.80,.01,.421,.21,.29);
- ell(body,'honey',0,-.55,.297,.125,.114,.036);
- for(const s of [-1,1]){ell(body,'gold',s*.23,-1,.09,.23,.13,.245);}
- const arms=[];
- for(const s of [-1,1]){
- const arm=new T.Group();arm.position.set(s*.37,-.45,0);body.add(arm);
- ell(arm,'cream',s*.16,-.04,.01,.25,.11,.13).rotation.z=-s*.29;ell(arm,'skin',s*.34,-.08,.02,.13,.116,.112);arms.push(arm);
- }
- const dots=[];for(let i=0;i<9;i++)dots.push(ell(pivot,i%3===0?'cream':'honey',0,0,0,.045,.045,.048));
- let oldW=0,oldH=0;
+ const ctx=canvas.getContext('2d',{alpha:true});
+ if(!ctx)throw Error('Canvas unavailable');
+ const dpi=Math.min(devicePixelRatio||1,1.8), reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const art=document.createElement('canvas'),side=document.createElement('canvas');
+ const img=new Image();
+ let ready=false, oldW=0, oldH=0;
+ img.onload=()=>{
+   art.width=side.width=img.naturalWidth;art.height=side.height=img.naturalHeight;
+   const a=art.getContext('2d',{willReadFrequently:true}),b=side.getContext('2d');
+   a.drawImage(img,0,0);const front=a.getImageData(0,0,art.width,art.height), back=b.createImageData(art.width,art.height);
+   for(let i=0;i<front.data.length;i+=4){
+     // The isolated source is ochre (#d38405) on cream (#fff7e1).
+     // Recover the soft edge from the blue channel and make all paper pixels transparent.
+     const coverage=Math.max(0,Math.min(1,(225-front.data[i+2])/220));
+     const alpha=coverage<.065?0:Math.round(255*Math.min(1,(coverage-.035)/.93));
+     front.data[i]=211;front.data[i+1]=132;front.data[i+2]=5;front.data[i+3]=alpha;
+     back.data[i]=128;back.data[i+1]=72;back.data[i+2]=24;back.data[i+3]=alpha;
+   }
+   a.putImageData(front,0,0);b.putImageData(back,0,0);ready=true;
+ };
+ img.src='./target.webp';
  function draw({w,h,x,y,scale,ang,t,visible,live}){
- if(w!==oldW||h!==oldH){oldW=w;oldH=h;renderer.setSize(w,h,false);cam.left=-w/2;cam.right=w/2;cam.top=h/2;cam.bottom=-h/2;cam.updateProjectionMatrix();}
- pivot.visible=visible;
- pivot.position.set(x-w/2,h/2-y,0);pivot.rotation.z=-ang;pivot.scale.setScalar(scale);
- const k=Math.min(1,t/.72),pop=1-Math.pow(1-k,3)*Math.cos(k*7);
- body.scale.setScalar(Math.max(.002,pop));
- body.position.y=-(1-k)*.82+Math.sin(t*2.4)*.045;
- body.rotation.y=live?Math.sin(t*2)*.12:Math.sin(t*1.5)*.23;
- body.rotation.z=Math.sin(t*2)*.045;
- arms[0].rotation.z=-.22;
- arms[1].rotation.z=.65+.72*(Math.sin(t*8)*.35+.5)*Math.max(.35,Math.exp(-t*.28));
- const blink=Math.pow(Math.max(0,Math.cos((t-1.4)*2.1)),84);
- eyes.forEach(e=>e.scale.y=.103*(1-.93*blink));glints.forEach(e=>e.visible=blink<.38);
- dots.forEach((d,i)=>{const aa=2*Math.PI*i/dots.length, f=Math.min(t/1.15,1);d.visible=t<1.26;d.position.set(Math.cos(aa)*(.42+f*1.23),Math.sin(aa)*(.40+f*1.30),.65);d.scale.setScalar((1-f)*(.061+(i%3)*.016));});
- renderer.render(scene,cam); }
+   if(w!==oldW||h!==oldH){oldW=w;oldH=h;canvas.width=Math.max(1,Math.round(w*dpi));canvas.height=Math.max(1,Math.round(h*dpi));}
+   ctx.setTransform(dpi,0,0,dpi,0,0);ctx.clearRect(0,0,w,h);
+   if(!ready||!visible)return;
+   const p=reduced?1:Math.min(t/.8,1);
+   const grow=.71+.29*(1-Math.pow(1-p,3))+.075*Math.sin(p*Math.PI);
+   const sway=reduced?0:Math.sin(t*2.5)*.035*p;
+   const fw=scale*1.65*grow,fh=fw*art.height/art.width;
+   const lift=reduced?0:(1-p)*scale*.52+Math.sin(t*2.25)*scale*.045*p;
+   ctx.save();ctx.translate(x,Math.max(y,fh*.5+10)+lift);ctx.rotate(ang+sway);
+   const goldDepth=Math.min(9,fw*.039),dx=goldDepth*(.54+Math.sin(t*1.7)*.15),dy=goldDepth*.68;
+   ctx.shadowColor=live?'rgba(87,45,17,.38)':'rgba(128,67,13,.22)';ctx.shadowBlur=live?10:16;ctx.shadowOffsetY=live?4:10;
+   ctx.drawImage(side,-fw/2+dx,-fh/2+dy,fw,fh);ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+   for(let j=6;j>0;j--)ctx.drawImage(side,-fw/2+dx*j/7,-fh/2+dy*j/7,fw,fh);
+   ctx.drawImage(art,-fw/2,-fh/2,fw,fh);
+   ctx.restore();
+ }
  return {draw};
 }

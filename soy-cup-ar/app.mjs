@@ -1,5 +1,5 @@
 import {detect} from './tracker.mjs';
-import {makeScene} from './mascot.mjs?v=1.1';
+import {makeScene} from './mascot.mjs?v=1.2';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
 const template=await fetch('./target.json').then(r=>{if(!r.ok)throw Error('Target');return r.json()}).catch(()=>null);
 const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
@@ -8,13 +8,13 @@ const guide=new Image();guide.src='./target.webp';
 let rig;
 try{rig=makeScene(art)}catch{
   art.style.display='none';
-  const img=new Image();img.src='./mascot.svg';img.alt='';img.style.cssText='position:absolute;top:0;left:0;pointer-events:none;transform-origin:center;';stage.append(img);
+  const img=new Image();img.src='./target.webp';img.alt='';img.style.cssText='position:absolute;top:0;left:0;pointer-events:none;transform-origin:center;';stage.append(img);
   rig={draw({x,y,scale,ang,t,visible}){img.hidden=!visible;if(!visible)return;const f=Math.min(t/.75,1),s=1-Math.pow(1-f,3)*Math.cos(f*7);img.style.width=scale*2.05+'px';img.style.transform='translate('+x+'px,'+(y+(1-f)*scale*.65)+'px) translate(-50%,-50%) rotate('+(ang+Math.sin(t*8)*.035)+'rad) scale('+s+')';}};
 }
 function say(s,h){if(status.textContent!==s)status.textContent=s;if(hint.textContent!==h)hint.textContent=h}
 function stop(){
  gen++; if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;video.removeAttribute('poster');
- camera.disabled=false;busy=false;mode='preview';pose=null;hits=0;lastHit=0;stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้องสแกน';replay.textContent='เล่นท่าทักทาย';say('พรีวิว · ไม่ใช้กล้อง','เจ้าถั่วน้อยมาทักทาย');
+ camera.disabled=false;busy=false;mode='preview';pose=null;hits=0;lastHit=0;stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้องสแกน';replay.textContent='เล่นแอนิเมชัน';say('พรีวิว · ไม่ใช้กล้อง','ลายจากโลโก้จริงบนแก้ว');
 }
 async function open(){
  if(mode!=='preview'){stop();return} if(busy)return;
@@ -67,6 +67,6 @@ requestAnimationFrame(loop);
 document.querySelector('#sample').onclick=async()=>{
  if(busy||mode!=='preview')stop();
  try{await guide.decode();const w=210,h=Math.round(w*guide.height/guide.width);frame.width=w;frame.height=h;ctx.drawImage(guide,0,0,w,h);const f=template&&detect(ctx.getImageData(0,0,w,h).data,w,h,template);
- if(f){start=performance.now();say('อ่านโลโก้จากภาพตัวอย่างได้','พรีวิวท่าทักทาย · ยังไม่ได้ใช้กล้อง');}else say('อ่านภาพตัวอย่างไม่ได้','ลองเปิดกล้องสแกนแก้วจริง');
+ if(f){start=performance.now();say('อ่านโลโก้จากภาพตัวอย่างได้','พรีวิวโลโก้ลอยขึ้น · ยังไม่ได้ใช้กล้อง');}else say('อ่านภาพตัวอย่างไม่ได้','ลองเปิดกล้องสแกนแก้วจริง');
  }catch{say('โหลดภาพไม่สำเร็จ','รีเฟรชหน้าแล้วลองอีกครั้ง');}
 };
