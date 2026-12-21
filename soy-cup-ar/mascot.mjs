@@ -1,4 +1,4 @@
-import {makeBeanField,projectBeans} from './soy-beans.mjs?v=1.10';
+import {makeBeanField,projectBeans} from './soy-beans.mjs?v=1.11';
 import {smooth} from './motion.mjs?v=1.6';
 // Art is partitioned from the original isolated print, not redrawn.
 export function makeScene(canvas){

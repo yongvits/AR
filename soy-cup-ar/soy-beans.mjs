@@ -1,9 +1,8 @@
 import {smooth} from './motion.mjs?v=1.6';
 
-// Bubble centers and radii live in 3D. The logo is at z=0; passes occlude
-// near/far bubbles correctly without applying a different tracker to the logo.
-const seeds=Array.from({length:12},(_,i)=>({
- side:i%2?1:-1,phase:((i*59)%127)/127,period:3.55+((i*7)%10)*.24,
+// Staggered particles share one rise period so neighbors don't overtake.
+const seeds=Array.from({length:8},(_,i)=>({
+ side:i%2?1:-1,phase:i/8,period:4.9,
  lane:((i*11)%19)/19,size:((i*13)%17)/17,depth:((i*23+6)%29)/28-.5
 }));
 const clamp=(x)=>Math.max(0,Math.min(1,x));
@@ -12,23 +11,22 @@ const clamp=(x)=>Math.max(0,Math.min(1,x));
 export const beanOpacity=(phase,time)=>smooth(0,.23,phase)*(1-smooth(.74,1,phase))*smooth(0,.56,time);
 
 export function projectBeans(t,width,height,x,y,roll,yaw,pitch,live){
- const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
+ const c=Math.cos(yaw*.61),s=Math.sin(yaw*.61),cp=Math.cos(pitch*.55),sp=Math.sin(pitch*.55),cr=Math.cos(roll),sr=Math.sin(roll);
  return seeds.map((seed,i)=>{
    const p=(t/seed.period+seed.phase)%1;
-   const xx=(seed.side*(.29+seed.lane*.45)+Math.sin(p*6.2+seed.phase*6)*.055)*width;
+   const xx=(seed.side*(.44+seed.lane*.13)+Math.sin(p*6.2+seed.phase*6)*.035)*width;
    const yy=(.48-p*1.15)*height;
-   const zz=(seed.depth*.94+Math.sin(p*6.5+i)*.09)*width;
+   const zz=(seed.depth*.52+Math.sin(p*6.5+i)*.055)*width;
    const px=c*xx+s*zz, z1=-s*xx+c*zz;
    const py=cp*yy-sp*z1,z=sp*yy+cp*z1;
    const scale=1+Math.max(-.25,Math.min(.25,z/Math.max(1,width)*.25));
    return {x:x+cr*px-sr*py,y:y+sr*px+cr*py,z,
-    radius:Math.max(1.3,width*(.034+seed.size*.034)*(1+.11*p)*scale),
+    radius:Math.max(1.3,width*(.031+seed.size*.026)*(1+.11*p)*scale),
     spin:t*(.68+i%4*.19)+i*1.37+yaw, pitch:.23*Math.sin(t*.81+i)+pitch*.65,roll:roll+Math.sin(t*.96+i*1.78)*.58,
     alpha:beanOpacity(p,t)};
  });
 }
-const frames=14,cache=[];
-let blendCanvas=null,blendCtx=null;
+const frames=32,cache=[];
 function bake(k){
  const dim=72,out=document.createElement('canvas');out.width=out.height=dim;
  const ctx=out.getContext('2d'), im=ctx.createImageData(dim,dim);
@@ -61,25 +59,15 @@ export function makeBeanField(){
    ctx.save();
    for(const b of beans.filter(b=>(b.z>=0)===front).sort((a,b)=>a.z-b.z)){
     if(b.alpha<.012)continue;
-    const raw=b.spin/(2*Math.PI)*frames, j=((Math.floor(raw)%frames)+frames)%frames, k=(j+1)%frames, mix=raw-Math.floor(raw);
-    const radius=b.radius*1.44;
+    // Draw one silhouette per bean. Blending two angle sprites could look like two joined beans.
+    const rounded=Math.round(b.spin/(2*Math.PI)*frames);
+    const slot=((rounded%frames)+frames)%frames;
+    const span=a=>Math.hypot(1.3*Math.cos(a),.78*Math.sin(a));
+    const width=b.radius*1.44*span(b.spin)/span(slot/frames*Math.PI*2),height=b.radius*1.44;
+    const sprite=cache[slot]??(cache[slot]=bake(slot));
     ctx.save();ctx.translate(b.x,b.y);ctx.rotate(-b.roll);ctx.scale(1,Math.cos(b.pitch));
-    const first=cache[j]??(cache[j]=bake(j));
-    let sprite=first;
-    if(mix>.015){
-      const next=cache[k]??(cache[k]=bake(k));
-      if(mix>.985)sprite=next;
-      else{
-       if(!blendCanvas){blendCanvas=document.createElement('canvas');blendCanvas.width=blendCanvas.height=72;blendCtx=blendCanvas.getContext('2d');}
-       blendCtx.clearRect(0,0,72,72);
-       blendCtx.globalCompositeOperation='lighter';
-       blendCtx.globalAlpha=1-mix;blendCtx.drawImage(first,0,0);
-       blendCtx.globalAlpha=mix;blendCtx.drawImage(next,0,0);
-       blendCtx.globalAlpha=1;sprite=blendCanvas;
-      }
-    }
     ctx.globalAlpha=b.alpha;
-    ctx.drawImage(sprite,-radius,-radius,radius*2,radius*2);
+    ctx.drawImage(sprite,-width,-height,width*2,height*2);
     ctx.restore();
    }
    ctx.restore();
