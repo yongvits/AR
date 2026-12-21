@@ -1,0 +1,72 @@
+import {detect} from './tracker.mjs';
+import {makeScene} from './mascot.mjs';
+const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
+const template=await fetch('./target.json').then(r=>{if(!r.ok)throw Error('Target');return r.json()}).catch(()=>null);
+const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
+let stream=null, mode='preview', busy=false, gen=0,last=0,lastHit=0,hits=0, pose=null, start=performance.now(), cameraStart=0;
+const guide=new Image();guide.src='./target.webp';
+let rig;
+try{rig=makeScene(art)}catch{
+  art.style.display='none';
+  const img=new Image();img.src='./mascot.svg';img.alt='';img.style.cssText='position:absolute;top:0;left:0;pointer-events:none;transform-origin:center;';stage.append(img);
+  rig={draw({x,y,scale,ang,t,visible}){img.hidden=!visible;if(!visible)return;const f=Math.min(t/.75,1),s=1-Math.pow(1-f,3)*Math.cos(f*7);img.style.width=scale*2.05+'px';img.style.transform='translate('+x+'px,'+(y+(1-f)*scale*.65)+'px) translate(-50%,-50%) rotate('+(ang+Math.sin(t*8)*.035)+'rad) scale('+s+')';}};
+}
+function say(s,h){if(status.textContent!==s)status.textContent=s;if(hint.textContent!==h)hint.textContent=h}
+function stop(){
+ gen++; if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;video.removeAttribute('poster');
+ camera.disabled=false;busy=false;mode='preview';pose=null;hits=0;lastHit=0;stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้องสแกน';replay.textContent='เล่นท่าทักทาย';say('พรีวิว · ไม่ใช้กล้อง','เจ้าถั่วน้อยมาทักทาย');
+}
+async function open(){
+ if(mode!=='preview'){stop();return} if(busy)return;
+ if(!template){say('โหลดตัวสแกนไม่สำเร็จ','รีเฟรชหน้านี้แล้วลองใหม่');return;}
+ if(!navigator.mediaDevices?.getUserMedia){say('เปิดกล้องไม่ได้','เปิดลิงก์นี้ใน Safari หรือ Chrome');return;}
+ const req=++gen;busy=true;camera.textContent='ยกเลิก';say('กำลังเปิดกล้อง','อนุญาตให้เว็บใช้กล้องเมื่อระบบถาม');
+ let timed=false;
+ const timeout=setTimeout(()=>{if(req!==gen)return;timed=true;stop();say('กล้องยังไม่พร้อม','ลองเปิดใน Safari และตรวจสิทธิ์กล้อง');},16000);
+ try{
+  const src=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:960},height:{ideal:720}}});
+  if(req!==gen){src.getTracks().forEach(t=>t.stop());return;}
+  stream=src;video.srcObject=src;await video.play();if(req!==gen)return;
+  busy=false;mode='live';stage.classList.add('live');camera.textContent='ปิดกล้อง';replay.textContent='กลับพรีวิว';cameraStart=performance.now();
+  say('กำลังหาโลโก้','หันโลโก้เข้ากล้องตรง ๆ และขยับให้เต็มกรอบ');
+  src.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>{if(req===gen){stop();say('กล้องหยุดทำงาน','กดเปิดกล้องเพื่อเริ่มอีกครั้ง');}}));
+ }catch(e){
+  if(req===gen&&!timed){stop();say('เปิดกล้องไม่ได้',e.name==='NotAllowedError'?'เปิดใน Safari แล้วอนุญาตกล้องใน Settings ของเว็บไซต์':'ลองปิดแอปที่ใช้กล้อง แล้วเปิดอีกครั้ง');}
+ }finally{clearTimeout(timeout);}
+}
+camera.onclick=()=>{if(busy)stop();else open();};replay.onclick=()=>{if(mode!=='preview'||busy)stop();else start=performance.now();};
+window.addEventListener('pagehide',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden&&(stream||busy))stop();});
+const lerp=(a,b,k)=>a+(b-a)*k;
+function loop(now){
+ requestAnimationFrame(loop);
+ const w=stage.clientWidth,h=stage.clientHeight;
+ let x=w/2,y=h*.49,scale=Math.min(w/2.55,h/2.98),ang=0,visible=true;
+ if(mode==='live'){
+  visible=false;
+  const vw=video.videoWidth,vh=video.videoHeight;
+  if(vw&&vh&&video.readyState>=2&&now-last>63){
+    last=now;const cover=Math.max(w/vw,h/vh),sw=w/cover,sh=h/cover;
+    const unit=300/Math.max(w,h);const ww=Math.max(1,Math.round(w*unit)),hh=Math.max(1,Math.round(h*unit));
+    if(frame.width!==ww||frame.height!==hh){frame.width=ww;frame.height=hh;}
+    ctx.drawImage(video,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,ww,hh);
+    const f=detect(ctx.getImageData(0,0,ww,hh).data,ww,hh,template);
+    if(f){
+      const hit={x:f.x*w/ww,y:f.y*h/hh,w:f.w*w/ww,h:f.h*h/hh,ang:f.ang};
+      if(!pose||now-lastHit>245||Math.hypot(hit.x-pose.x,hit.y-pose.y)>Math.max(45,hit.w*.8)){hits=0;pose=hit;start=now;}
+      else for(const k of Object.keys(hit))pose[k]=lerp(pose[k],hit[k],.28);
+      hits++;lastHit=now;
+    } else if(now-lastHit>245){hits=0;pose=null;}
+  }
+  if(pose&&hits>=2&&now-lastHit<285){visible=true;x=pose.x;y=pose.y-pose.h*.40;scale=Math.min(pose.w*.56,w*.41,h*.37);y=Math.max(y,scale*.98);ang=pose.ang;
+    stage.classList.add('lock');say('จับโลโก้แล้ว','ขยับแก้วช้า ๆ ให้โลโก้ยังอยู่ในกล้อง');
+  } else {stage.classList.remove('lock');if(now-cameraStart>5400)say('กำลังหาโลโก้','เข้าใกล้อีกนิด หันหน้าตรง และหลบแสงสะท้อน');}
+ }
+ rig.draw({w,h,x,y,scale,ang,t:Math.max(0,(now-start)/1000),visible,live:mode==='live'});
+}
+requestAnimationFrame(loop);
+document.querySelector('#sample').onclick=async()=>{
+ if(busy||mode!=='preview')stop();
+ try{await guide.decode();const w=210,h=Math.round(w*guide.height/guide.width);frame.width=w;frame.height=h;ctx.drawImage(guide,0,0,w,h);const f=template&&detect(ctx.getImageData(0,0,w,h).data,w,h,template);
+ if(f){start=performance.now();say('อ่านโลโก้จากภาพตัวอย่างได้','พรีวิวท่าทักทาย · ยังไม่ได้ใช้กล้อง');}else say('อ่านภาพตัวอย่างไม่ได้','ลองเปิดกล้องสแกนแก้วจริง');
+ }catch{say('โหลดภาพไม่สำเร็จ','รีเฟรชหน้าแล้วลองอีกครั้ง');}
+};
