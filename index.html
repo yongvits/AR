@@ -1,11 +1,10 @@
 <!doctype html>
-<html lang="th" class="fhy-kiosk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101716"><link rel="icon" href="./target.png"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon-mama-v1.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="mama-ui.css?v=polish1"><meta name="apple-mobile-web-app-title" content="AR"><meta name="application-name" content="AR"><link rel="stylesheet" href="./ar-capture.css?v=record2"><style>#soy-cup-link{position:fixed;z-index:70;top:calc(env(safe-area-inset-top, 0px) + 12px);left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;background:#ffd36d;color:#4a2813;font:700 14px system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 10px #0004;white-space:nowrap}</style><title>AR</title></head>
+<html lang="th" class="fhy-kiosk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101716"><link rel="icon" href="./target.png"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon-mama-v1.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="mama-ui.css?v=polish1"><meta name="apple-mobile-web-app-title" content="AR"><meta name="application-name" content="AR"><link rel="stylesheet" href="./ar-capture.css?v=record2"><title>AR</title></head>
 <body><main id="view" data-fit="cover" aria-label="ฉากเพลงพราย"></main>
-<section id="guide"><h1>AR</h1><img src="./target.png" alt="ภาพสแกนเพลงพราย"><p id="status" aria-live="polite">กำลังเตรียมภาพสแกน…</p><button id="start" type="button" hidden disabled>เปิดกล้องอีกครั้ง</button></section>
+<section id="guide"><h1>AR</h1><img src="./target.png" alt="ภาพสแกนเพลงพราย"><p id="status" aria-live="polite">กำลังเตรียมภาพสแกน…</p><button id="start" type="button" hidden disabled>เปิดกล้องอีกครั้ง</button><a href="./preview-guide.html">Preview Guide</a></section>
 <button type="button" id="play" hidden aria-label="เล่นฉากพร้อมเสียง"><img alt=""></button>
 <button type="button" id="mute" hidden aria-label="ปิดเสียง" aria-pressed="false">♫</button>
 <a id="home" href="./" hidden>กลับไปสแกน</a>
 <div role="status" id="notice" hidden></div>
-<a id="soy-cup-link" href="./soy-cup-ar/">🥛 สแกนแก้วน้ำเต้าหู้</a>
 <script src="./ar-capture.js?v=record2"></script><script type="module" src="app.js?v=record2"></script></body></html>
 

@@ -1,5 +1,5 @@
 import {detect} from './tracker.mjs';
-import {makeScene} from './mascot.mjs?v=1.3';
+import {makeScene} from './mascot.mjs?v=1.4';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
 const template=await fetch('./target.json').then(r=>{if(!r.ok)throw Error('Target');return r.json()}).catch(()=>null);
 const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
@@ -11,10 +11,25 @@ try{rig=makeScene(art)}catch{
   const img=new Image();img.src='./target.webp';img.alt='';img.style.cssText='position:absolute;top:0;left:0;pointer-events:none;transform-origin:center;';stage.append(img);
   rig={draw({x,y,scale,ang,t,visible}){img.hidden=!visible;if(!visible)return;const f=Math.min(t/.75,1),s=1-Math.pow(1-f,3)*Math.cos(f*7);img.style.width=scale*2.05+'px';img.style.transform='translate('+x+'px,'+(y+(1-f)*scale*.65)+'px) translate(-50%,-50%) rotate('+(ang+Math.sin(t*8)*.035)+'rad) scale('+s+')';}};
 }
+const resetView=document.querySelector('#reset-view');
+let yaw=0,pitch=0,drag=null;
+const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
+function angles(y,p){yaw=clamp(y,-1.40,1.40);pitch=clamp(p,-.52,.52);resetView.hidden=mode!=='preview'||(Math.abs(yaw)+Math.abs(pitch)<.012);}
+function endDrag(e){if(!drag||drag.id!==e.pointerId)return;drag=null;stage.classList.remove('dragging');}
+stage.addEventListener('pointerdown',e=>{if(mode!=='preview'||busy||drag||e.target.closest('button')||e.button!==0)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};stage.setPointerCapture(e.pointerId);stage.classList.add('dragging');});
+stage.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId||mode!=='preview')return;angles(drag.yaw+(e.clientX-drag.x)*.010,drag.pitch+(e.clientY-drag.y)*.007);});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(event,endDrag);
+resetView.onclick=()=>{angles(0,0);stage.focus({preventScroll:true});};
+stage.addEventListener('keydown',e=>{
+ if(mode!=='preview'||e.target!==stage)return;
+ const moves={ArrowLeft:[-.16,0],ArrowRight:[.16,0],ArrowUp:[0,-.12],ArrowDown:[0,.12]};
+ if(moves[e.key]){e.preventDefault();angles(yaw+moves[e.key][0],pitch+moves[e.key][1]);}
+ else if(e.key==='Home'){e.preventDefault();angles(0,0);}
+});
 function say(s,h){if(status.textContent!==s)status.textContent=s;if(hint.textContent!==h)hint.textContent=h}
 function stop(){
  gen++; if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;video.removeAttribute('poster');
- camera.disabled=false;busy=false;mode='preview';pose=null;hits=0;lastHit=0;stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้องสแกน';replay.textContent='เล่นแอนิเมชัน';say('พรีวิว · ไม่ใช้กล้อง','โลโก้ขยับแยกชิ้น · ฟองลอย');
+ camera.disabled=false;busy=false;mode='preview';angles(yaw,pitch);stage.tabIndex=0;stage.setAttribute('aria-label','พรีวิวโลโก้ ลากหรือใช้ปุ่มลูกศรเพื่อหมุน');pose=null;hits=0;lastHit=0;stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้องสแกน';replay.textContent='เล่นแอนิเมชัน';say('พรีวิว · ไม่ใช้กล้อง','ลากเพื่อหมุน · ดูความหนาของโลโก้');
 }
 async function open(){
  if(mode!=='preview'){stop();return} if(busy)return;
@@ -27,7 +42,7 @@ async function open(){
   const src=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:960},height:{ideal:720}}});
   if(req!==gen){src.getTracks().forEach(t=>t.stop());return;}
   stream=src;video.srcObject=src;await video.play();if(req!==gen)return;
-  busy=false;mode='live';stage.classList.add('live');camera.textContent='ปิดกล้อง';replay.textContent='กลับพรีวิว';cameraStart=performance.now();
+  busy=false;mode='live';stage.tabIndex=-1;stage.setAttribute('aria-label','ภาพกล้องและโลโก้ AR');stage.classList.add('live');camera.textContent='ปิดกล้อง';replay.textContent='กลับพรีวิว';cameraStart=performance.now();
   say('กำลังหาโลโก้','หันโลโก้เข้ากล้องตรง ๆ และขยับให้เต็มกรอบ');
   src.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>{if(req===gen){stop();say('กล้องหยุดทำงาน','กดเปิดกล้องเพื่อเริ่มอีกครั้ง');}}));
  }catch(e){
@@ -61,7 +76,7 @@ function loop(now){
     stage.classList.add('lock');say('จับโลโก้แล้ว','ขยับแก้วช้า ๆ ให้โลโก้ยังอยู่ในกล้อง');
   } else {stage.classList.remove('lock');if(now-cameraStart>5400)say('กำลังหาโลโก้','เข้าใกล้อีกนิด หันหน้าตรง และหลบแสงสะท้อน');}
  }
- rig.draw({w,h,x,y,scale,ang,t:Math.max(0,(now-start)/1000),visible,live:mode==='live'});
+ rig.draw({w,h,x,y,scale,ang,t:Math.max(0,(now-start)/1000),visible,live:mode==='live',yaw:mode==='preview'?yaw:0,pitch:mode==='preview'?pitch:0});
 }
 requestAnimationFrame(loop);
 document.querySelector('#sample').onclick=async()=>{

@@ -67,7 +67,7 @@ export function makeScene(canvas){
   }
   ctx.restore();
  }
- function draw({w,h,x,y,scale,ang,t,visible,live}){
+ function draw({w,h,x,y,scale,ang,t,visible,live,yaw=0,pitch=0}){
   if(w!==viewW||h!==viewH){viewW=w;viewH=h;canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   if(!ready||!visible)return;
@@ -76,11 +76,18 @@ export function makeScene(canvas){
   const fw=scale*1.65*grow,fh=fw*356/252,lift=still?0:(1-p)*scale*.52+Math.sin(t*2.25)*scale*.045*p;
   ctx.save();ctx.translate(x,Math.max(y,fh*.5+10)+lift);ctx.rotate(ang+sway);
   if(!still)bubbles(t,fw,fh,live);
+  const turn=Math.abs(yaw)+Math.abs(pitch)>.012;
+  const cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
+  ctx.transform(cy,sp*Math.sin(yaw),0,cp,0,0);
   ctx.scale(fw/252,fh/356);ctx.translate(-126,-178);
   const settle=(start,len)=>{const k=Math.max(0,Math.min(1,(t-start)/len));return (1-k)*(1-k);};
   function layer(name,{x=126,y=178,dy=0,rot=0,sy=1,shadow=true}={}){
    const v=strips[name];ctx.save();ctx.translate(x,y+dy);ctx.rotate(rot);ctx.scale(1,sy);ctx.translate(-x,-y);
-   if(shadow){
+   if(turn&&shadow){
+    const dx=-Math.tan(yaw)*sy,dy=Math.tan(pitch)/cy;
+    const thickness=name.startsWith('eye')?3:9;
+    for(let z=thickness;z>0;z--)ctx.drawImage(v.rim,dx*z,dy*z,252,356);
+   } else if(shadow){
     ctx.shadowColor='rgba(93,52,21,.25)';ctx.shadowBlur=6;ctx.shadowOffsetY=2.6;
     ctx.drawImage(v.rim,1.7,2.8,252,356);ctx.shadowBlur=0;ctx.shadowOffsetY=0;
     ctx.globalAlpha=.76;ctx.drawImage(v.rim,.85,1.25,252,356);ctx.globalAlpha=1;
