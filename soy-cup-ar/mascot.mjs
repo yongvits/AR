@@ -2,7 +2,8 @@ import * as T from './three/three.module.min.js';
 const palette={gold:0xf0a820,honey:0xffc449,dark:0x673719,skin:0xffeebe,cream:0xfff6df,pink:0xf9a273};
 export function makeScene(canvas){
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true}); renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.65));
- const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,100);cam.position.z=14;
+ // X/Y are screen pixels and scale applies to 3D depth as well. Keep the entire mascot in front of the near plane.
+ const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,1,2048);cam.position.z=1024;
  const hemi=new T.HemisphereLight(0xfff5db,0xc78446,2.2);scene.add(hemi);
  const light=new T.DirectionalLight(0xfff8e6,3);light.position.set(-3,5,7);scene.add(light);
  const pivot=new T.Group(), body=new T.Group();pivot.add(body);scene.add(pivot);
