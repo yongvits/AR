@@ -1,4 +1,5 @@
 import {detect} from './tracker.mjs';
+import {placeCupLogo} from './placement.mjs?v=1.16';
 import {makeScene} from './mascot.mjs?v=1.15';
 import {makePoseMotion} from './motion.mjs?v=1.6';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
@@ -91,7 +92,7 @@ function loop(now){
     if(f)motion.observe({x:f.x*w/ww,y:f.y*h/hh,w:f.w*w/ww,h:f.h*h/hh,ang:f.ang},now);
   }
   const pose=motion.sample(now);
-  if(pose&&pose.opacity>0){visible=true;x=pose.x;y=pose.y-pose.h*.40;scale=Math.min(pose.w*.56,w*.41,h*.37);y=Math.max(y,scale*.98);ang=pose.ang;opacity=pose.opacity;t=pose.t;}
+  if(pose&&pose.opacity>0){visible=true;({x,y,scale}=placeCupLogo(pose,w,h));ang=pose.ang;opacity=pose.opacity;t=pose.t;}
   stage.classList.toggle('lock',!!pose?.locked);
   if(pose?.locked)say('จับโลโก้แล้ว','ขยับแก้วช้า ๆ ให้โลโก้ยังอยู่ในกล้อง');
   else if(now-cameraStart>5400)say('กำลังหาโลโก้','เข้าใกล้อีกนิด หันหน้าตรง และหลบแสงสะท้อน');
