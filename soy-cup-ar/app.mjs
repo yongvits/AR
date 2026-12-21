@@ -1,5 +1,5 @@
 import {detect} from './tracker.mjs';
-import {placeCupLogo} from './placement.mjs?v=1.16';
+import {placeCupLogo} from './placement.mjs?v=1.18';
 import {makeScene} from './mascot.mjs?v=1.15';
 import {makePoseMotion} from './motion.mjs?v=1.6';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
@@ -65,7 +65,7 @@ async function open(){
   if(req!==gen){src.getTracks().forEach(t=>t.stop());return;}
   stream=src;video.srcObject=src;await video.play();if(req!==gen)return;
   busy=false;mode='live';motion.reset();smileSince=-Infinity;stage.tabIndex=-1;stage.setAttribute('aria-label','ภาพกล้องและโลโก้ AR');stage.classList.add('live');camera.textContent='ปิดกล้อง';replay.textContent='กลับพรีวิว';cameraStart=performance.now();
-  say('กำลังหาโลโก้','หันโลโก้เข้ากล้องตรง ๆ และขยับให้เต็มกรอบ');
+  say('กำลังหาโลโก้','หันโลโก้ตรง ๆ และเว้นที่ว่างเหนือปากแก้ว');
   src.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>{if(req===gen){stop();say('กล้องหยุดทำงาน','กดเปิดกล้องเพื่อเริ่มอีกครั้ง');}}));
  }catch(e){
   if(req===gen&&!timed){stop();say('เปิดกล้องไม่ได้',e.name==='NotAllowedError'?'เปิดใน Safari แล้วอนุญาตกล้องใน Settings ของเว็บไซต์':'ลองปิดแอปที่ใช้กล้อง แล้วเปิดอีกครั้ง');}
@@ -92,10 +92,11 @@ function loop(now){
     if(f)motion.observe({x:f.x*w/ww,y:f.y*h/hh,w:f.w*w/ww,h:f.h*h/hh,ang:f.ang},now);
   }
   const pose=motion.sample(now);
-  if(pose&&pose.opacity>0){visible=true;({x,y,scale}=placeCupLogo(pose,w,h));ang=pose.ang;opacity=pose.opacity;t=pose.t;}
+  let needsRoom=false;
+  if(pose&&pose.opacity>0){visible=true;({x,y,scale,needsRoom}=placeCupLogo(pose,w,h));ang=pose.ang;opacity=pose.opacity;t=pose.t;}
   stage.classList.toggle('lock',!!pose?.locked);
-  if(pose?.locked)say('จับโลโก้แล้ว','ขยับแก้วช้า ๆ ให้โลโก้ยังอยู่ในกล้อง');
-  else if(now-cameraStart>5400)say('กำลังหาโลโก้','เข้าใกล้อีกนิด หันหน้าตรง และหลบแสงสะท้อน');
+  if(pose?.locked)say('จับโลโก้แล้ว',needsRoom?'ถอยกล้องออกและเว้นที่ว่างเหนือปากแก้ว':'แตะหน้าน้องให้ยิ้ม');
+  else if(now-cameraStart>5400)say('กำลังหาโลโก้','หันโลโก้ตรง ๆ และหลบแสงสะท้อน');
  }
  rig.draw({w,h,x,y,scale,ang,t,visible,opacity,dt,smileAge:(now-smileSince)/1000,live:mode==='live',yaw:mode==='preview'?pYaw:0,pitch:mode==='preview'?pPitch:0});
 }
