@@ -1,3 +1,4 @@
+import {makeBubbleField,projectBubbles} from './bubbles.mjs?v=1.5';
 // Art is partitioned from the original isolated print, not redrawn.
 export function makeScene(canvas){
  const ctx=canvas.getContext('2d',{alpha:true});
@@ -51,22 +52,7 @@ export function makeScene(canvas){
   ready=true;
  };
  img.src='./target.webp';
- const seeds=Array.from({length:14},(_,i)=>({side:i%2?1:-1, phase:((i*59)%127)/127, speed:2.8+((i*7)%10)*.19, offset:((i*11)%19)/19,size:((i*13)%17)/17}));
- function bubbles(t,w,h,live){
-  const first=Math.min(t*2.4,1);
-  ctx.save();
-  for(const b of seeds){
-   const p=(t/b.speed+b.phase)%1, x=b.side*w*(.34+b.offset*.35)+Math.sin(p*8+b.phase*6)*w*.045;
-   const y=(.50-p*1.15)*h, r=w*(.012+b.size*.026)*(1+.20*p);
-   const opacity=Math.max(0,Math.min(p*7,(1-p)*7,1))*first;
-   const g=ctx.createRadialGradient(x-r*.30,y-r*.28,r*.05,x,y,r);
-   g.addColorStop(0,'rgba(255,252,230,.52)');g.addColorStop(.36,'rgba(255,234,177,.09)');g.addColorStop(.74,'rgba(255,245,219,.04)');g.addColorStop(1,'rgba(228,156,40,.30)');
-   ctx.globalAlpha=opacity*(live?.90:.76);ctx.fillStyle=g;ctx.strokeStyle='rgba(255,250,227,.83)';ctx.lineWidth=Math.max(.65,r*.12);
-   ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke();
-   ctx.fillStyle='#fff9e7';ctx.beginPath();ctx.ellipse(x-r*.31,y-r*.36,r*.22,r*.12,-.59,0,Math.PI*2);ctx.fill();
-  }
-  ctx.restore();
- }
+ const bubbleField=makeBubbleField();
  function draw({w,h,x,y,scale,ang,t,visible,live,yaw=0,pitch=0}){
   if(w!==viewW||h!==viewH){viewW=w;viewH=h;canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
@@ -74,8 +60,10 @@ export function makeScene(canvas){
   const still=reduce.matches,p=still?1:Math.min(t/.78,1),sway=still?0:Math.sin(t*2.1)*.026*p;
   const grow=.70+.30*(1-Math.pow(1-p,3))+.095*Math.sin(p*Math.PI);
   const fw=scale*1.65*grow,fh=fw*356/252,lift=still?0:(1-p)*scale*.52+Math.sin(t*2.25)*scale*.045*p;
-  ctx.save();ctx.translate(x,Math.max(y,fh*.5+10)+lift);ctx.rotate(ang+sway);
-  if(!still)bubbles(t,fw,fh,live);
+  const atY=Math.max(y,fh*.5+10)+lift;
+  const particles=still?[]:projectBubbles(t,fw,fh,x,atY,ang+sway,yaw,pitch,live);
+  bubbleField.draw(ctx,w,h,particles,false);
+  ctx.save();ctx.translate(x,atY);ctx.rotate(ang+sway);
   const turn=Math.abs(yaw)+Math.abs(pitch)>.012;
   const cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
   ctx.transform(cy,sp*Math.sin(yaw),0,cp,0,0);
@@ -105,6 +93,8 @@ export function makeScene(canvas){
   layer('eyeL',{x:126,y:218,sy:eye,shadow:blink<.25});
   layer('eyeR',{x:169,y:212,sy:eye,shadow:blink<.25});
   ctx.restore();
+  bubbleField.draw(ctx,w,h,particles,true);
+  if(particles.length&&canvas.dataset.bubbleRenderer!==bubbleField.mode)canvas.dataset.bubbleRenderer=bubbleField.mode;
  }
  return {draw};
 }
