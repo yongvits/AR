@@ -117,16 +117,13 @@ try {
    const item=await x.buildMama({ar:true});mamaUI=item.bind(x.makeMamaUI());root.add(item.root);item.setVisible(false);mama=item;
   }).catch(e=>{console.error(e);note('โหลดโมเดล Mama Spicy ไม่สำเร็จ');});};
   const targetList=[{id:'pleng',url:'./target.png',physicalWidth:spec.width},{id:'mama',url:'./mama-target.png',physicalWidth:.3000000119}];
-  const sampleGuide=$('guide').querySelector('img');
-  if(mamaOnly){sampleGuide.src='./mama-target.png';sampleGuide.alt='ภาพสแกน Mama Spicy';}
-  else if(!preview){let n=0;setInterval(()=>{if(!guide.hidden){const p=targetList[++n%2];sampleGuide.src=p.url;sampleGuide.alt=p.id==='mama'?'ภาพสแกน Mama Spicy':'ภาพสแกน Pleng Pry';}},2800);}
   if(preview){guide.hidden=true;$('home').hidden=false;layout();}
   else {
     root.visible=false;
     ar=new WebARSession({host,renderer,camera,controls:{enabled:false},root,world,target:mamaOnly?"./mama-target.png":"./target.png",width:spec.width,series:mamaOnly?undefined:targetList,onSeriesTarget:id=>{if(chosen!==id){reset();mama?.setVisible(false);chosen=id;note("");}if(id==="mama")getMama();},
       onState:text=>{if(ar?.active)return;if(/Preparing/.test(text))status.textContent='กำลังเปิดกล้อง…';else if(/error|failed|requires|denied|unavailable/i.test(text))report(/denied/i.test(text)?'โปรดอนุญาตใช้กล้อง แล้วแตะเปิดกล้องอีกครั้ง':text);},
       onExit:()=>{reset();guide.hidden=false;root.visible=false;start.hidden=false;start.disabled=false;}});
-    await ar.ready;if(mamaOnly)getMama();
+    const [,introReady] = await Promise.all([ar.ready,window.arIntroComplete]);if(mamaOnly)getMama();
     let opening=false;
     async function openCamera(){
       if(opening||ar.active||document.hidden)return;
@@ -142,7 +139,10 @@ try {
     }
     start.addEventListener('click',openCamera);
     addEventListener('fhy-camera-frame',()=>{guide.hidden=true;});
-    if(document.hidden){
+    if(!introReady){
+      status.textContent='โหลดภาพสแกนไม่ครบ แตะเพื่อเปิดกล้อง';
+      start.hidden=false; start.disabled=false; start.textContent='เปิดกล้อง';
+    }else if(document.hidden){
       const whenVisible=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',whenVisible);void openCamera();}};
       document.addEventListener('visibilitychange',whenVisible);
     }else void openCamera();
