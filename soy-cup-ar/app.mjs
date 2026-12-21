@@ -1,5 +1,5 @@
 import {detect} from './tracker.mjs';
-import {makeScene} from './mascot.mjs?v=1.2';
+import {makeScene} from './mascot.mjs?v=1.3';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
 const template=await fetch('./target.json').then(r=>{if(!r.ok)throw Error('Target');return r.json()}).catch(()=>null);
 const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
@@ -14,7 +14,7 @@ try{rig=makeScene(art)}catch{
 function say(s,h){if(status.textContent!==s)status.textContent=s;if(hint.textContent!==h)hint.textContent=h}
 function stop(){
  gen++; if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;video.removeAttribute('poster');
- camera.disabled=false;busy=false;mode='preview';pose=null;hits=0;lastHit=0;stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้องสแกน';replay.textContent='เล่นแอนิเมชัน';say('พรีวิว · ไม่ใช้กล้อง','ลายจากโลโก้จริงบนแก้ว');
+ camera.disabled=false;busy=false;mode='preview';pose=null;hits=0;lastHit=0;stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้องสแกน';replay.textContent='เล่นแอนิเมชัน';say('พรีวิว · ไม่ใช้กล้อง','โลโก้ขยับแยกชิ้น · ฟองลอย');
 }
 async function open(){
  if(mode!=='preview'){stop();return} if(busy)return;
