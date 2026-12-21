@@ -43,7 +43,16 @@ export function makeScene(canvas){
    const name=kind(px,py);fill(paths[name],i*4,a,shine);
    // Overlap the original gold just beneath the cap seam so small motion never exposes a cut line.
    const seam=interpolation(px,hatLine);
-   if(name==='hat'&&px>=48&&px<=188&&py>=seam-9)fill(paths.head,i*4,a,0);
+   // Close the internal cut between cap and head with continuous gold underpaint.
+   // Taper the overlap to zero at both ends so the outer silhouette remains the print.
+   if(name==='hat'&&px>=42&&px<=193){
+    const taper=smooth(42,68,px)*(1-smooth(175,193,px));
+    const span=3+10*taper, inward=smooth(seam-span-.9,seam-span+.9,py);
+    if(py>=seam-span-.9&&py<seam){
+     const bridge=(py>=seam-7?inward*taper:0);
+     fill(paths.head,i*4,Math.round(Math.max(a*inward,255*bridge)),0);
+    }
+   }
   }
   for(const name of names){
    const f=fullCanvas(w,h),r=fullCanvas(w,h);
@@ -73,7 +82,9 @@ export function makeScene(canvas){
   const settle=(start,len)=>1-smooth(start,start+len,t);
   function layer(name,{x=126,y=178,dy=0,rot=0,sy=1,shadow=true,depth=0}={}){
    const v=strips[name];ctx.save();const localAlpha=ctx.globalAlpha;
-   const dxz=Math.tan(yaw)*depth,dyz=-Math.tan(pitch)*depth/cy;
+   const dx0=Math.tan(yaw)*depth,dy0=-Math.tan(pitch)*depth/cy;
+   const keepAttached=name==='hat';
+   const dxz=keepAttached?Math.max(-7,Math.min(7,dx0)):dx0,dyz=keepAttached?Math.max(-4,Math.min(4,dy0)):dy0;
    ctx.translate(x+dxz,y+dy+dyz);ctx.rotate(rot);const relief=1+depth*.0016;ctx.scale(relief,sy*relief);ctx.translate(-x,-y);
    if(turn&&shadow){
     const dx=-Math.tan(yaw)*sy,dy=Math.tan(pitch)/cy;
@@ -87,8 +98,8 @@ export function makeScene(canvas){
    ctx.drawImage(v.face,0,0,252,356);ctx.restore();
   }
   layer('head');
-  const cap=still?0:Math.sin(t*2.15)*.85*p-3.5*over;
-  layer('hat',{x:112,y:145,dy:cap,rot:still?0:-Math.sin(t*2.15)*.011*p,depth:6+2*over});
+  const cap=still?0:Math.sin(t*2.15)*.68*p-2.5*over;
+  layer('hat',{x:112,y:145,dy:cap,rot:still?0:-Math.sin(t*2.15)*.011*p,depth:4+1.4*over});
   const blink=still?0:Math.pow(Math.max(0,Math.cos((t-1.12)*1.41)),52)*smooth(.6,.96,t), eye=1-.88*blink;
   layer('eyeL',{x:126,y:218,sy:eye,shadow:blink<.34,depth:8});
   layer('eyeR',{x:169,y:212,sy:eye,shadow:blink<.34,depth:8});
