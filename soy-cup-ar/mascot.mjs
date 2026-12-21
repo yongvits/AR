@@ -1,4 +1,4 @@
-import {makeBeanField,projectBeans} from './soy-beans.mjs?v=1.8';
+import {makeBeanField,projectBeans} from './soy-beans.mjs?v=1.10';
 import {smooth} from './motion.mjs?v=1.6';
 // Art is partitioned from the original isolated print, not redrawn.
 export function makeScene(canvas){
@@ -72,7 +72,7 @@ export function makeScene(canvas){
   const grow=.76+.24*p+.048*over;
   const fw=scale*1.65*grow,fh=fw*356/252,lift=still?0:(1-p)*scale*.35+Math.sin(t*1.84)*scale*.030*p;
   const atY=Math.max(y,fh*.5+10)+lift;
-  const particles=projectBeans(still?1.85:t+.55,fw,fh,x,atY,ang+sway,yaw,pitch,live).map(p=>({...p,alpha:p.alpha*opacity}));
+  const particles=projectBeans(still?1.85:t,fw,fh,x,atY,ang+sway,yaw,pitch,live).map(p=>({...p,alpha:p.alpha*opacity}));
   beanField.draw(ctx,w,h,particles,false);
   ctx.save();ctx.globalAlpha=opacity;ctx.translate(x,atY);ctx.rotate(ang+sway);
   const turn=Math.abs(yaw)+Math.abs(pitch)>.012;

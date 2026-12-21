@@ -7,6 +7,10 @@ const seeds=Array.from({length:12},(_,i)=>({
  lane:((i*11)%19)/19,size:((i*13)%17)/17,depth:((i*23+6)%29)/28-.5
 }));
 const clamp=(x)=>Math.max(0,Math.min(1,x));
+// Fade in just above the emitter, stay fully opaque through the middle,
+ // and fade out before respawning. Identical both in preview and in AR.
+export const beanOpacity=(phase,time)=>smooth(0,.23,phase)*(1-smooth(.74,1,phase))*smooth(0,.56,time);
+
 export function projectBeans(t,width,height,x,y,roll,yaw,pitch,live){
  const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
  return seeds.map((seed,i)=>{
@@ -20,10 +24,11 @@ export function projectBeans(t,width,height,x,y,roll,yaw,pitch,live){
    return {x:x+cr*px-sr*py,y:y+sr*px+cr*py,z,
     radius:Math.max(1.3,width*(.034+seed.size*.034)*(1+.11*p)*scale),
     spin:t*(.68+i%4*.19)+i*1.37+yaw, pitch:.23*Math.sin(t*.81+i)+pitch*.65,roll:roll+Math.sin(t*.96+i*1.78)*.58,
-    alpha:(smooth(0,.18,p)*(1-smooth(.78,1,p))*smooth(0,.56,t))*(live?1:.99)};
+    alpha:beanOpacity(p,t)};
  });
 }
 const frames=14,cache=[];
+let blendCanvas=null,blendCtx=null;
 function bake(k){
  const dim=72,out=document.createElement('canvas');out.width=out.height=dim;
  const ctx=out.getContext('2d'), im=ctx.createImageData(dim,dim);
@@ -59,8 +64,22 @@ export function makeBeanField(){
     const raw=b.spin/(2*Math.PI)*frames, j=((Math.floor(raw)%frames)+frames)%frames, k=(j+1)%frames, mix=raw-Math.floor(raw);
     const radius=b.radius*1.44;
     ctx.save();ctx.translate(b.x,b.y);ctx.rotate(-b.roll);ctx.scale(1,Math.cos(b.pitch));
-    ctx.globalAlpha=b.alpha*(1-.72*mix);ctx.drawImage(cache[j]??(cache[j]=bake(j)),-radius,-radius,radius*2,radius*2);
-    if(mix>.015){ctx.globalAlpha=b.alpha*mix;ctx.drawImage(cache[k]??(cache[k]=bake(k)),-radius,-radius,radius*2,radius*2);}
+    const first=cache[j]??(cache[j]=bake(j));
+    let sprite=first;
+    if(mix>.015){
+      const next=cache[k]??(cache[k]=bake(k));
+      if(mix>.985)sprite=next;
+      else{
+       if(!blendCanvas){blendCanvas=document.createElement('canvas');blendCanvas.width=blendCanvas.height=72;blendCtx=blendCanvas.getContext('2d');}
+       blendCtx.clearRect(0,0,72,72);
+       blendCtx.globalCompositeOperation='lighter';
+       blendCtx.globalAlpha=1-mix;blendCtx.drawImage(first,0,0);
+       blendCtx.globalAlpha=mix;blendCtx.drawImage(next,0,0);
+       blendCtx.globalAlpha=1;sprite=blendCanvas;
+      }
+    }
+    ctx.globalAlpha=b.alpha;
+    ctx.drawImage(sprite,-radius,-radius,radius*2,radius*2);
     ctx.restore();
    }
    ctx.restore();
