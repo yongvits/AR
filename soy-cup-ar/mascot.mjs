@@ -1,12 +1,22 @@
 import {makeBeanField,projectBeans} from './soy-beans.mjs?v=1.11';
 import {smooth} from './motion.mjs?v=1.6';
+export const smileEnvelope=age=>smooth(0,.24,age)*(1-smooth(1.65,2.48,age));
+export function faceHit(p,x,y){
+ if(!p||!p.fw||!p.fh)return false;
+ const dx=x-p.x,dy=y-p.y,cr=Math.cos(p.roll),sr=Math.sin(p.roll),cy=Math.cos(p.yaw);
+ const xx=(cr*dx+sr*dy)/cy;
+ const yy=(-sr*dx+cr*dy-Math.sin(p.pitch)*Math.sin(p.yaw)*xx)/Math.cos(p.pitch);
+ const u=126+xx*252/p.fw,v=178+yy*356/p.fh;
+ return ((u-143)/40)**2+((v-218)/36)**2<=1;
+}
+
 // Art is partitioned from the original isolated print, not redrawn.
 export function makeScene(canvas){
  const ctx=canvas.getContext('2d',{alpha:true});
  if(!ctx)throw Error('Canvas unavailable');
  const dpr=Math.min(devicePixelRatio||1,1.8), reduce=matchMedia('(prefers-reduced-motion: reduce)');
  const img=new Image(), names=['head','hat','eyeL','eyeR','typeA','typeB','typeC'];
- let strips={},ready=false,viewW=0,viewH=0;
+ let strips={},ready=false,viewW=0,viewH=0,hit=null;
  function interpolation(x,p){
   if(x<p[0][0])return p[0][1];
   for(let j=1;j<p.length;j++){const [u,v]=p[j];if(x<=u){const [a,b]=p[j-1];return b+(v-b)*(x-a)/(u-a);}}
@@ -63,15 +73,18 @@ export function makeScene(canvas){
  };
  img.src='./target.webp';
  const beanField=makeBeanField();
- function draw({w,h,x,y,scale,ang,t,visible,live,yaw=0,pitch=0,opacity=1,dt=16.7}){
+ function draw({w,h,x,y,scale,ang,t,visible,live,yaw=0,pitch=0,opacity=1,dt=16.7,smileAge=Infinity}){
   if(w!==viewW||h!==viewH){viewW=w;viewH=h;canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-  if(!ready||!visible)return;
+  if(!ready||!visible){hit=null;if(canvas.dataset.smile!=='off')canvas.dataset.smile='off';return;}
   const still=reduce.matches,p=still?1:smooth(0,.92,t),sway=still?0:Math.sin(t*1.60)*.019*p;
   const over=still?0:smooth(.24,.56,t)*(1-smooth(.56,1.18,t));
   const grow=.76+.24*p+.048*over;
   const fw=scale*1.65*grow,fh=fw*356/252,lift=still?0:(1-p)*scale*.35+Math.sin(t*1.84)*scale*.030*p;
   const atY=Math.max(y,fh*.5+10)+lift;
+  hit=opacity>.4?{x,y:atY,roll:ang+sway,yaw,pitch,fw,fh}:null;
+  const grin=smileEnvelope(smileAge);
+  const smileState=grin>.015?'on':'off';if(canvas.dataset.smile!==smileState)canvas.dataset.smile=smileState;
   const particles=projectBeans(still?1.85:t,fw,fh,x,atY,ang+sway,yaw,pitch,live).map(p=>({...p,alpha:p.alpha*opacity}));
   beanField.draw(ctx,w,h,particles,false);
   ctx.save();ctx.globalAlpha=opacity;ctx.translate(x,atY);ctx.rotate(ang+sway);
@@ -101,8 +114,25 @@ export function makeScene(canvas){
   const cap=still?0:Math.sin(t*2.15)*.68*p-2.5*over;
   layer('hat',{x:112,y:145,dy:cap,rot:still?0:-Math.sin(t*2.15)*.011*p,depth:4+1.4*over});
   const blink=still?0:Math.pow(Math.max(0,Math.cos((t-1.12)*1.41)),52)*smooth(.6,.96,t), eye=1-.88*blink;
-  layer('eyeL',{x:126,y:218,sy:eye,shadow:blink<.34,depth:8});
-  layer('eyeR',{x:169,y:212,sy:eye,shadow:blink<.34,depth:8});
+  ctx.save();
+  ctx.globalAlpha=opacity*(1-grin);
+  if(grin<.995){
+   layer('eyeL',{x:126,y:218,sy:eye*(1-.8*grin),shadow:blink<.34,depth:8});
+   layer('eyeR',{x:169,y:212,sy:eye*(1-.8*grin),shadow:blink<.34,depth:8});
+  }
+  ctx.restore();
+  if(grin>.002){
+   ctx.save();ctx.globalAlpha=opacity*grin;
+   ctx.strokeStyle='#a45b08';ctx.fillStyle='#9b5008';ctx.lineWidth=3.3;ctx.lineCap='round';
+   for(const [ex,ey] of [[126,218],[169,212]]){
+    ctx.beginPath();ctx.moveTo(ex-7,ey+2);ctx.quadraticCurveTo(ex,ey-7,ex+7,ey+2);ctx.stroke();
+   }
+   ctx.translate(146,236);const pop=still?1:.72+.28*grin;ctx.scale(pop,pop);
+   ctx.beginPath();ctx.moveTo(-12,-2);ctx.quadraticCurveTo(0,2,12,-3);
+   ctx.bezierCurveTo(10,11,-7,13,-12,-2);ctx.closePath();ctx.fill();
+   ctx.beginPath();ctx.moveTo(-8,1);ctx.quadraticCurveTo(0,5,8,0);ctx.strokeStyle='#f7d381';ctx.lineWidth=1.25;ctx.stroke();
+   ctx.restore();
+  }
   ['typeA','typeB','typeC'].forEach((part,i)=>{
    const lag=.16+i*.105;
    const pulse=still?0:Math.pow(Math.max(0,Math.sin(t*1.99-i*.71)),4)*smooth(.72,1.45,t)*.94;
@@ -112,5 +142,5 @@ export function makeScene(canvas){
   beanField.draw(ctx,w,h,particles,true);
   if(particles.length&&canvas.dataset.beanRenderer!==beanField.mode)canvas.dataset.beanRenderer=beanField.mode;
  }
- return {draw};
+ return {draw,hitFace:(x,y)=>faceHit(hit,x,y)};
 }

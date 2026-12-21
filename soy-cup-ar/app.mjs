@@ -1,5 +1,5 @@
 import {detect} from './tracker.mjs';
-import {makeScene} from './mascot.mjs?v=1.11';
+import {makeScene} from './mascot.mjs?v=1.12';
 import {makePoseMotion} from './motion.mjs?v=1.6';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
 const template=await fetch('./target.json').then(r=>{if(!r.ok)throw Error('Target');return r.json()}).catch(()=>null);
@@ -24,14 +24,33 @@ for(const event of ['pointerup','pointercancel','lostpointercapture'])stage.addE
 resetView.onclick=()=>{angles(0,0);stage.focus({preventScroll:true});};
 stage.addEventListener('keydown',e=>{
  if(mode!=='preview'||e.target!==stage)return;
+ if(e.key==='Enter'||e.key===' '){e.preventDefault();smile();return;}
  const moves={ArrowLeft:[-.16,0],ArrowRight:[.16,0],ArrowUp:[0,-.12],ArrowDown:[0,.12]};
  if(moves[e.key]){e.preventDefault();angles(yaw+moves[e.key][0],pitch+moves[e.key][1]);}
  else if(e.key==='Home'){e.preventDefault();angles(0,0);}
 });
+let tap=null,smileSince=-Infinity;
+function smile(){smileSince=performance.now();}
+stage.addEventListener('pointerdown',e=>{
+ if(e.target.closest('button')||e.button!==0||busy)return;
+ if(tap){tap=null;return;}
+ tap={id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now(),moved:false};
+});
+stage.addEventListener('pointermove',e=>{
+ if(tap?.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>8)tap.moved=true;
+});
+stage.addEventListener('pointercancel',e=>{if(tap?.id===e.pointerId)tap=null;});
+stage.addEventListener('pointerup',e=>{
+ if(tap?.id!==e.pointerId)return;
+ const p=tap;tap=null;
+ if(p.moved||Math.hypot(e.clientX-p.x,e.clientY-p.y)>8||performance.now()-p.at>650||e.target.closest('button'))return;
+ const r=stage.getBoundingClientRect();
+ if(rig.hitFace?.(e.clientX-r.left-stage.clientLeft,e.clientY-r.top-stage.clientTop))smile();
+});
 function say(s,h){if(status.textContent!==s)status.textContent=s;if(hint.textContent!==h)hint.textContent=h}
 function stop(){
  gen++; if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;video.removeAttribute('poster');
- camera.disabled=false;busy=false;mode='preview';angles(yaw,pitch);stage.tabIndex=0;stage.setAttribute('aria-label','พรีวิวโลโก้ ลากหรือใช้ปุ่มลูกศรเพื่อหมุน');motion.reset();stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้องสแกน';replay.textContent='เล่นแอนิเมชัน';say('พรีวิว · ไม่ใช้กล้อง','ลากเพื่อหมุน · ดูเม็ดถั่วเหลือง 3D');
+ camera.disabled=false;busy=false;mode='preview';angles(yaw,pitch);stage.tabIndex=0;stage.setAttribute('aria-label','พรีวิวโลโก้ ลากหรือใช้ปุ่มลูกศรเพื่อหมุน แตะหน้าหรือกด Enter ให้ยิ้ม');motion.reset();smileSince=-Infinity;stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้องสแกน';replay.textContent='เล่นแอนิเมชัน';say('พรีวิว · ไม่ใช้กล้อง','ลากเพื่อหมุน · แตะหน้าให้ยิ้ม');
 }
 async function open(){
  if(mode!=='preview'){stop();return} if(busy)return;
@@ -44,7 +63,7 @@ async function open(){
   const src=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:960},height:{ideal:720}}});
   if(req!==gen){src.getTracks().forEach(t=>t.stop());return;}
   stream=src;video.srcObject=src;await video.play();if(req!==gen)return;
-  busy=false;mode='live';motion.reset();stage.tabIndex=-1;stage.setAttribute('aria-label','ภาพกล้องและโลโก้ AR');stage.classList.add('live');camera.textContent='ปิดกล้อง';replay.textContent='กลับพรีวิว';cameraStart=performance.now();
+  busy=false;mode='live';motion.reset();smileSince=-Infinity;stage.tabIndex=-1;stage.setAttribute('aria-label','ภาพกล้องและโลโก้ AR');stage.classList.add('live');camera.textContent='ปิดกล้อง';replay.textContent='กลับพรีวิว';cameraStart=performance.now();
   say('กำลังหาโลโก้','หันโลโก้เข้ากล้องตรง ๆ และขยับให้เต็มกรอบ');
   src.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>{if(req===gen){stop();say('กล้องหยุดทำงาน','กดเปิดกล้องเพื่อเริ่มอีกครั้ง');}}));
  }catch(e){
@@ -77,7 +96,7 @@ function loop(now){
   if(pose?.locked)say('จับโลโก้แล้ว','ขยับแก้วช้า ๆ ให้โลโก้ยังอยู่ในกล้อง');
   else if(now-cameraStart>5400)say('กำลังหาโลโก้','เข้าใกล้อีกนิด หันหน้าตรง และหลบแสงสะท้อน');
  }
- rig.draw({w,h,x,y,scale,ang,t,visible,opacity,dt,live:mode==='live',yaw:mode==='preview'?pYaw:0,pitch:mode==='preview'?pPitch:0});
+ rig.draw({w,h,x,y,scale,ang,t,visible,opacity,dt,smileAge:(now-smileSince)/1000,live:mode==='live',yaw:mode==='preview'?pYaw:0,pitch:mode==='preview'?pPitch:0});
 }
 requestAnimationFrame(loop);
 document.querySelector('#sample').onclick=async()=>{
