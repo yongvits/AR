@@ -40,7 +40,7 @@ export function makeScene(canvas){
  if(!ctx)throw Error('Canvas unavailable');
  const dpr=Math.min(devicePixelRatio||1,1.8), reduce=matchMedia('(prefers-reduced-motion: reduce)');
  const img=new Image(), names=['shell','head','hat','eyeL','eyeR','wordmark'];
- let strips={},ready=false,viewW=0,viewH=0,hit=null,plate=null;
+ let strips={},ready=false,viewW=0,viewH=0,hit=null,plate=null,steamSprite=null;
  function interpolation(x,p){
   if(x<p[0][0])return p[0][1];
   for(let j=1;j<p.length;j++){const [u,v]=p[j];if(x<=u){const [a,b]=p[j-1];return b+(v-b)*(x-a)/(u-a);}}
@@ -158,11 +158,38 @@ export function makeScene(canvas){
    strips[name]=pathSprite(path,`rgb(${gold.join(',')})`,`rgb(${goldRim.join(',')})`,3.3);
   }
   strips.mouth=pathSprite(new Path2D('M122 227 Q146 235 170 225 C166 253 132 257 122 227Z'),`rgb(${gold.join(',')})`,`rgb(${goldRim.join(',')})`);
+  // Original small gold shapes, not emoji overlays; all expressions retain relief.
+  for(const [name,x,y,side] of [['angryL',126,218,1],['angryR',169,212,-1]]){
+   const path=new Path2D();
+   path.moveTo(x-8,y-10-4*side);path.lineTo(x+8,y-10+4*side);
+   path.moveTo(x-7,y-1-2*side);path.quadraticCurveTo(x,y+3,x+7,y-1+2*side);
+   strips[name]=pathSprite(path,`rgb(${gold.join(',')})`,`rgb(${goldRim.join(',')})`,4.2);
+  }
+  strips.angryMouth=pathSprite(new Path2D('M130 237 Q146 222 162 237'),`rgb(${gold.join(',')})`,`rgb(${goldRim.join(',')})`,4.8);
+  // Bake one soft, shaded steam cloud; reuse it for each rising puff.
+  steamSprite=fullCanvas(128,104);const sg=steamSprite.getContext('2d');
+  for(const [cx,cy,r] of [[40,61,34],[65,39,36],[91,60,31],[62,73,29]]){
+   const grad=sg.createRadialGradient(cx-5,cy-7,r*.1,cx,cy,r);
+   grad.addColorStop(0,'rgba(255,255,251,.98)');grad.addColorStop(.58,'rgba(250,246,235,.86)');grad.addColorStop(.82,'rgba(219,209,197,.52)');grad.addColorStop(1,'rgba(210,201,190,0)');
+   sg.fillStyle=grad;sg.beginPath();sg.arc(cx,cy,r,0,Math.PI*2);sg.fill();
+  }
   ready=true;
  };
  img.src=new URL('./target.webp',import.meta.url).href;
  const beanField=makeBeanField();
- function draw({w,h,x,y,scale,ang,t,visible,live,yaw=0,pitch=0,opacity=1,dt=16.7,smileAge=Infinity}){
+ function steam(age,still){
+  if(!steamSprite||!Number.isFinite(age)||age<0||age>=2.8)return;
+  for(const side of [-1,1])for(let i=0;i<3;i++){
+   const start=.06+i*.47+(side===1?.13:0);
+   const p=still?.40:(age-start)/1.40;
+   if(p<=0||p>=1)continue;
+   const a=smooth(0,.14,p)*(1-smooth(.60,1,p))*(1-smooth(2.35,2.8,age));
+   const width=42+51*p,xx=126+side*(103+32*p+Math.sin(p*5+i)*4),yy=102-105*p;
+   ctx.save();ctx.globalAlpha*=a*.88;ctx.translate(xx,yy);ctx.rotate(side*(-.12+.20*p));
+   ctx.drawImage(steamSprite,-width/2,-width*.41,width,width*.82);ctx.restore();
+  }
+ }
+ function draw({w,h,x,y,scale,ang,t,visible,live,yaw=0,pitch=0,opacity=1,dt=16.7,smileAge=Infinity,tapAge=Infinity,angerAge=Infinity}){
   if(w!==viewW||h!==viewH){viewW=w;viewH=h;canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   if(!ready||!visible){hit=null;if(canvas.dataset.smile!=='off')canvas.dataset.smile='off';return;}
@@ -172,8 +199,10 @@ export function makeScene(canvas){
   const fw=scale*1.65*grow,fh=fw*356/252,lift=still||live?0:(1-p)*scale*.35+Math.sin(t*1.84)*scale*.030*p;
   const atY=(live?y:Math.max(y,fh*.5+10))+lift;
   hit=opacity>.4?{x,y:atY,roll:ang+sway,yaw,pitch,fw,fh}:null;
-  const grin=smileEnvelope(smileAge);
+  const angry=Number.isFinite(angerAge)&&angerAge>=0&&angerAge<2.5;
+  const grin=angry?0:smileEnvelope(smileAge);
   const smileState=grin>.015?'on':'off';if(canvas.dataset.smile!==smileState)canvas.dataset.smile=smileState;
+  canvas.dataset.expression=angry?'angry':grin>.015?'smile':'neutral';
   const particles=projectBeans(still?1.85:t,fw,fh,x,atY,ang+sway,yaw,pitch,live).map(p=>({...p,alpha:p.alpha*opacity}));
   beanField.draw(ctx,w,h,particles,false);
   ctx.save();ctx.globalAlpha=opacity;ctx.translate(x,atY);ctx.rotate(ang+sway);
@@ -197,24 +226,37 @@ export function makeScene(canvas){
    }
    if(front)ctx.drawImage(v.face,0,0,252,356);ctx.restore();
   }
+  steam(angerAge,still);
   if(plate)ctx.drawImage(plate,-plate.pad,-plate.pad,plate.width,plate.height);
+  // Keep the cream backing exactly on the tracked print, so the gentle bounce
+  // of the golden foreground cannot reveal or duplicate the original logo.
+  const jump=still?0:-6.2*pulse(0,.15,.19,.36,tapAge)+1.8*pulse(.29,.40,.44,.58,tapAge)-.65*pulse(.50,.57,.61,.70,tapAge);
+  const shake=still||!angry?0:1.5*Math.sin(angerAge*32)*(1-smooth(.20,.58,angerAge));
+  ctx.save();ctx.translate(shake,jump);
   layer('shell',{thickness:5,front:false});
   layer('head');
-  const play=logoPlayMotion(t,smileAge,still);
+  const play=logoPlayMotion(t,angry?Infinity:smileAge,still);
   layer('hat',{x:112,y:145,dy:play.capY,rot:play.capRoll,size:play.capSize,depth:1,cap:true});
   const blink=play.blink, eye=1-.88*blink;
-  if(grin<.995){
+  if(!angry&&grin<.995){
    const sy=eye*(1-.8*grin),opacityScale=1-grin,thickness=blink<.34?2:0;
    layer('eyeL',{x:126,y:218,sy,thickness,depth:4,opacityScale});
    layer('eyeR',{x:169,y:212,sy,thickness,depth:4,opacityScale});
   }
-  if(grin>.002){
+  if(!angry&&grin>.002){
    const depth=4.6+.8*grin,opacityScale=grin;
    layer('happyL',{x:126,y:218,depth,thickness:2.4,opacityScale});
    layer('happyR',{x:169,y:212,depth,thickness:2.4,opacityScale});
    layer('mouth',{x:146,y:231,depth,thickness:2.7,opacityScale,size:still?1:.72+.28*grin});
   }
+  if(angry){
+   const pop=still?1:.90+.10*smooth(0,.16,angerAge);
+   layer('angryL',{x:126,y:218,depth:4.2,thickness:2.4,size:pop});
+   layer('angryR',{x:169,y:212,depth:4.2,thickness:2.4,size:pop});
+   layer('angryMouth',{x:146,y:232,depth:5.3,thickness:2.7,size:pop});
+  }
   layer('wordmark',{x:126,y:299,dy:play.wordY,rot:play.wordRoll,size:play.wordSize,depth:3.1+.9*over,thickness:3.7});
+  ctx.restore();
   ctx.restore();
   beanField.draw(ctx,w,h,particles,true);
   if(particles.length&&canvas.dataset.beanRenderer!==beanField.mode)canvas.dataset.beanRenderer=beanField.mode;

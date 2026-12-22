@@ -1,6 +1,7 @@
 import {detect} from './tracker.mjs';
 import {placeCupLogo} from './placement.mjs?v=1.21';
-import {makeScene} from './mascot.mjs?v=1.22';
+import {makeScene} from './mascot.mjs?v=1.23';
+import {makeCupInteraction} from './interaction.mjs?v=1.23';
 import {makePoseMotion} from './motion.mjs?v=1.21';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
 const template=await fetch('./target.json').then(r=>{if(!r.ok)throw Error('Target');return r.json()}).catch(()=>null);
@@ -30,8 +31,8 @@ stage.addEventListener('keydown',e=>{
  if(moves[e.key]){e.preventDefault();angles(yaw+moves[e.key][0],pitch+moves[e.key][1]);}
  else if(e.key==='Home'){e.preventDefault();angles(0,0);}
 });
-let tap=null,smileSince=-Infinity;
-function smile(){smileSince=performance.now();}
+let tap=null;const interaction=makeCupInteraction();
+function smile(){interaction.tap(performance.now());}
 stage.addEventListener('pointerdown',e=>{
  if(e.target.closest('button')||e.button!==0||busy)return;
  if(tap){tap=null;return;}
@@ -51,7 +52,7 @@ stage.addEventListener('pointerup',e=>{
 function say(s,h){if(status.textContent!==s)status.textContent=s;if(hint.textContent!==h)hint.textContent=h}
 function stop(){
  gen++; if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;video.removeAttribute('poster');
- camera.disabled=false;busy=false;mode='preview';angles(yaw,pitch);stage.tabIndex=0;stage.setAttribute('aria-label','พรีวิวโลโก้ ลากหรือใช้ปุ่มลูกศรเพื่อหมุน แตะหน้าหรือกด Enter ให้ยิ้ม');motion.reset();smileSince=-Infinity;stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้องสแกน';replay.textContent='เล่นแอนิเมชัน';say('พรีวิว · ไม่ใช้กล้อง','ลากเพื่อหมุน · แตะหน้าให้ยิ้ม');
+ camera.disabled=false;busy=false;mode='preview';angles(yaw,pitch);stage.tabIndex=0;stage.setAttribute('aria-label','พรีวิวโลโก้ ลากหรือใช้ปุ่มลูกศรเพื่อหมุน แตะหน้าหรือกด Enter ให้ยิ้ม');motion.reset();interaction.reset();stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้องสแกน';replay.textContent='เล่นแอนิเมชัน';say('พรีวิว · ไม่ใช้กล้อง','ลากเพื่อหมุน · แตะหน้าให้ยิ้ม');
 }
 async function open(){
  if(mode!=='preview'){stop();return} if(busy)return;
@@ -64,7 +65,7 @@ async function open(){
   const src=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:960},height:{ideal:720}}});
   if(req!==gen){src.getTracks().forEach(t=>t.stop());return;}
   stream=src;video.srcObject=src;await video.play();if(req!==gen)return;
-  busy=false;mode='live';motion.reset();smileSince=-Infinity;stage.tabIndex=-1;stage.setAttribute('aria-label','ภาพกล้องและโลโก้ AR');stage.classList.add('live');camera.textContent='ปิดกล้อง';replay.textContent='กลับพรีวิว';cameraStart=performance.now();
+  busy=false;mode='live';motion.reset();interaction.reset();stage.tabIndex=-1;stage.setAttribute('aria-label','ภาพกล้องและโลโก้ AR');stage.classList.add('live');camera.textContent='ปิดกล้อง';replay.textContent='กลับพรีวิว';cameraStart=performance.now();
   say('กำลังหาโลโก้','หันโลโก้เข้ากล้องตรง ๆ');
   src.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>{if(req===gen){stop();say('กล้องหยุดทำงาน','กดเปิดกล้องเพื่อเริ่มอีกครั้ง');}}));
  }catch(e){
@@ -98,7 +99,7 @@ function loop(now){
   if(pose?.locked)say('จับโลโก้แล้ว','แตะหน้าน้องให้ยิ้ม');
   else if(now-cameraStart>5400)say('กำลังหาโลโก้','หันโลโก้ตรง ๆ และหลบแสงสะท้อน');
  }
- rig.draw({w,h,x,y,scale,ang,t,visible,opacity,dt,smileAge:(now-smileSince)/1000,live:mode==='live',yaw:mode==='preview'?pYaw:0,pitch:mode==='preview'?pPitch:0});
+ rig.draw({w,h,x,y,scale,ang,t,visible,opacity,dt,...interaction.sample(now),live:mode==='live',yaw:mode==='preview'?pYaw:0,pitch:mode==='preview'?pPitch:0});
 }
 requestAnimationFrame(loop);
 document.querySelector('#sample').onclick=async()=>{
