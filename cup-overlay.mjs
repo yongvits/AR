@@ -1,7 +1,7 @@
 import {detect} from './soy-cup-ar/tracker.mjs';
-import {makePoseMotion} from './soy-cup-ar/motion.mjs?v=1.19';
-import {placeCupLogo} from './soy-cup-ar/placement.mjs?v=1.19';
-import {makeScene} from './soy-cup-ar/mascot.mjs?v=1.19';
+import {makePoseMotion} from './soy-cup-ar/motion.mjs?v=1.20';
+import {placeCupLogo} from './soy-cup-ar/placement.mjs?v=1.20';
+import {makeScene} from './soy-cup-ar/mascot.mjs?v=1.20';
 
 export async function createCupOverlay(host){
  const template=await fetch(new URL('./soy-cup-ar/target.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('Cup target unavailable');return r.json()});
@@ -12,7 +12,7 @@ export async function createCupOverlay(host){
  canvas.id='cup-ar-overlay';canvas.hidden=true;host.append(canvas);
  const hint=document.createElement('div');
  Object.assign(hint.style,{position:'absolute',top:'max(14px, env(safe-area-inset-top))',left:'50%',transform:'translateX(-50%)',padding:'7px 13px',borderRadius:'14px',background:'#151915b8',color:'#fff8e8',textAlign:'center',maxWidth:'90%',fontSize:'13px',zIndex:'3',pointerEvents:'none'});
- hint.textContent='ถอยกล้องออก ให้มีพื้นที่เหนือปากแก้ว';hint.hidden=true;hint.setAttribute('role','status');host.append(hint);
+ hint.textContent='หันโลโก้เข้ากล้องตรง ๆ';hint.hidden=true;hint.setAttribute('role','status');host.append(hint);
  let active=false,lastScan=-Infinity,lastSerial=-1,lastDraw=0,smileSince=-Infinity,tap=null,epoch=-1;
  function clear(){canvas.hidden=true;hint.hidden=true;active=false;motion.reset();lastScan=-Infinity;lastSerial=-1;smileSince=-Infinity;tap=null;}
  host.addEventListener('pointerdown',e=>{if(active&&e.isPrimary!==false)tap={id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()};});

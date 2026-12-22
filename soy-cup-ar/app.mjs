@@ -1,7 +1,7 @@
 import {detect} from './tracker.mjs';
-import {placeCupLogo} from './placement.mjs?v=1.19';
-import {makeScene} from './mascot.mjs?v=1.19';
-import {makePoseMotion} from './motion.mjs?v=1.19';
+import {placeCupLogo} from './placement.mjs?v=1.20';
+import {makeScene} from './mascot.mjs?v=1.20';
+import {makePoseMotion} from './motion.mjs?v=1.20';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
 const template=await fetch('./target.json').then(r=>{if(!r.ok)throw Error('Target');return r.json()}).catch(()=>null);
 const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
@@ -65,7 +65,7 @@ async function open(){
   if(req!==gen){src.getTracks().forEach(t=>t.stop());return;}
   stream=src;video.srcObject=src;await video.play();if(req!==gen)return;
   busy=false;mode='live';motion.reset();smileSince=-Infinity;stage.tabIndex=-1;stage.setAttribute('aria-label','ภาพกล้องและโลโก้ AR');stage.classList.add('live');camera.textContent='ปิดกล้อง';replay.textContent='กลับพรีวิว';cameraStart=performance.now();
-  say('กำลังหาโลโก้','หันโลโก้ตรง ๆ และเว้นที่ว่างเหนือปากแก้ว');
+  say('กำลังหาโลโก้','หันโลโก้เข้ากล้องตรง ๆ');
   src.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>{if(req===gen){stop();say('กล้องหยุดทำงาน','กดเปิดกล้องเพื่อเริ่มอีกครั้ง');}}));
  }catch(e){
   if(req===gen&&!timed){stop();say('เปิดกล้องไม่ได้',e.name==='NotAllowedError'?'เปิดใน Safari แล้วอนุญาตกล้องใน Settings ของเว็บไซต์':'ลองปิดแอปที่ใช้กล้อง แล้วเปิดอีกครั้ง');}
@@ -85,7 +85,7 @@ function loop(now){
   const vw=video.videoWidth,vh=video.videoHeight;
   if(vw&&vh&&video.readyState>=2&&now-last>63){
     last=now;const cover=Math.max(w/vw,h/vh),sw=w/cover,sh=h/cover;
-    const unit=300/Math.max(w,h);const ww=Math.max(1,Math.round(w*unit)),hh=Math.max(1,Math.round(h*unit));
+    const unit=360/Math.max(w,h);const ww=Math.max(1,Math.round(w*unit)),hh=Math.max(1,Math.round(h*unit));
     if(frame.width!==ww||frame.height!==hh){frame.width=ww;frame.height=hh;}
     ctx.drawImage(video,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,ww,hh);
     const f=detect(ctx.getImageData(0,0,ww,hh).data,ww,hh,template);
@@ -95,7 +95,7 @@ function loop(now){
   let needsRoom=false;
   if(pose&&pose.opacity>0){visible=true;({x,y,scale,needsRoom}=placeCupLogo(pose,w,h));ang=pose.ang;opacity=pose.opacity;t=pose.t;}
   stage.classList.toggle('lock',!!pose?.locked);
-  if(pose?.locked)say('จับโลโก้แล้ว',needsRoom?'ถอยกล้องออกและเว้นที่ว่างเหนือปากแก้ว':'แตะหน้าน้องให้ยิ้ม');
+  if(pose?.locked)say('จับโลโก้แล้ว','แตะหน้าน้องให้ยิ้ม');
   else if(now-cameraStart>5400)say('กำลังหาโลโก้','หันโลโก้ตรง ๆ และหลบแสงสะท้อน');
  }
  rig.draw({w,h,x,y,scale,ang,t,visible,opacity,dt,smileAge:(now-smileSince)/1000,live:mode==='live',yaw:mode==='preview'?pYaw:0,pitch:mode==='preview'?pPitch:0});

@@ -1,5 +1,5 @@
 import {makeBeanField,projectBeans} from './soy-beans.mjs?v=1.11';
-import {smooth} from './motion.mjs?v=1.6';
+import {smooth} from './motion.mjs?v=1.20';
 export const smileEnvelope=age=>smooth(0,.24,age)*(1-smooth(1.65,2.48,age));
 export function faceHit(p,x,y){
  if(!p||!p.fw||!p.fh)return false;
@@ -111,10 +111,10 @@ export function makeScene(canvas){
   if(w!==viewW||h!==viewH){viewW=w;viewH=h;canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   if(!ready||!visible){hit=null;if(canvas.dataset.smile!=='off')canvas.dataset.smile='off';return;}
-  const still=reduce.matches,p=still?1:smooth(0,.92,t),sway=still?0:Math.sin(t*1.60)*.019*p;
+  const still=reduce.matches,p=still?1:smooth(0,.92,t),sway=still||live?0:Math.sin(t*1.60)*.019*p;
   const over=still?0:smooth(.24,.56,t)*(1-smooth(.56,1.18,t));
-  const grow=.76+.24*p+.048*over;
-  const fw=scale*1.65*grow,fh=fw*356/252,lift=still?0:(1-p)*scale*.35+Math.sin(t*1.84)*scale*.030*p;
+  const grow=live?1:.76+.24*p+.048*over;
+  const fw=scale*1.65*grow,fh=fw*356/252,lift=still||live?0:(1-p)*scale*.35+Math.sin(t*1.84)*scale*.030*p;
   const atY=(live?y:Math.max(y,fh*.5+10))+lift;
   hit=opacity>.4?{x,y:atY,roll:ang+sway,yaw,pitch,fw,fh}:null;
   const grin=smileEnvelope(smileAge);
