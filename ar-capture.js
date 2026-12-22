@@ -211,42 +211,111 @@
     return true;
   }
   host.addEventListener('click',()=>{if(live()){unlockAudio();reveal();}});
-  videoButton.addEventListener('click',e=>{
-    e.stopPropagation();
-    if(!live()||finalizing||work)return;
+  // Safari may issue native selection/callout gestures on a long press even
+  // when the parent has user-select:none. Own the gesture on the actual dock.
+  let suppressClickUntil=0;
+  const blockNative=e=>{if(e.cancelable)e.preventDefault();e.stopPropagation();};
+  for(const type of ['contextmenu','selectstart','dragstart','dblclick']){
+    dock.addEventListener(type,blockNative,{capture:true});
+  }
+  function gesture(e){
+    blockNative(e);
+    suppressClickUntil=performance.now()+900;
+    const selection=window.getSelection?.();
+    if(selection?.anchorNode&&dock.contains(selection.anchorNode))selection.removeAllRanges();
+  }
+  function toggleVideo(){
+    if(!live()||finalizing||work||press)return;
     unlockAudio();clearTimeout(hideTimer);clearTimeout(toastTimer);
     if(rec){stopRecording();return;}
     if(!pending){pending='video-toggle';queuedStop=false;}
-  });
-  shutter.addEventListener('contextmenu',e=>e.preventDefault());
-  shutter.addEventListener('pointerdown',e=>{
-    if(!live()||press||pending||work||finalizing||e.button!==0)return;
-    unlockAudio();e.preventDefault(); e.stopPropagation();
-    clearTimeout(hideTimer);clearTimeout(toastTimer);press={id:e.pointerId,held:false};
-    try{shutter.setPointerCapture(e.pointerId);}catch{}
-    holdTimer=setTimeout(()=>{
-      if(!press||!live())return;
-      press.held=true;
-      if(videoSupported())pending='video';else toast('Open in Safari to record video.');
-    },360);
-  });
-  function released(e,cancelled=false){
-    if(!press||press.id!==e.pointerId)return;
-    if(!cancelled)unlockAudio();e.preventDefault();e.stopPropagation();
-    const was=press;press=null;clearTimeout(holdTimer);
+  }
+  function markHeld(){
+    if(!press||press.held||!live())return;
+    press.held=true;
+    if(videoSupported())pending='video';
+    else toast('Open in Safari to record video.');
+  }
+  function beginShutter(id){
+    if(!live()||press||pending||work||finalizing)return;
+    unlockAudio();clearTimeout(hideTimer);clearTimeout(toastTimer);
+    press={id,held:!!rec,started:performance.now()};
+    if(!rec)holdTimer=setTimeout(markHeld,360);
+  }
+  function releaseShutter(id,cancelled=false){
+    if(!press||press.id!==id)return;
+    clearTimeout(holdTimer);
+    // A busy frame can delay the hold timer; an elapsed long press must never
+    // turn into a still photo just because pointerup arrived first.
+    if(!cancelled&&performance.now()-press.started>=360)markHeld();
+    const was=press;press=null;
     if(rec){stopRecording();return;}
     if(finalizing)return;
-    if(cancelled){pending='';reveal();return;}
+    if(cancelled){pending='';queuedStop=false;reveal();return;}
     if(!was.held)pending='photo';
     else if(pending==='video')queuedStop=true;
   }
-  shutter.addEventListener('pointerup',e=>released(e));
-  shutter.addEventListener('pointercancel',e=>released(e,true));
-  shutter.addEventListener('lostpointercapture',e=>released(e,true));
-  shutter.addEventListener('click',e=>{
-    e.stopPropagation();unlockAudio();
-    if(e.detail===0&&live()&&!pending&&!work&&!finalizing&&!rec)pending='photo';
-  });
+  function bindCaptureButton(button,isShutter){
+    // Touch events handle iOS directly, rather than waiting for a synthetic
+    // click or depending on pointer capture during Safari's long-press gesture.
+    let activeTouch=null;
+    button.addEventListener('touchstart',e=>{
+      gesture(e);
+      if(activeTouch!==null||e.touches.length!==1)return;
+      const t=e.changedTouches[0];if(!t)return;
+      activeTouch=t.identifier;
+      if(isShutter)beginShutter('t'+activeTouch);else toggleVideo();
+    },{passive:false});
+    button.addEventListener('touchmove',gesture,{passive:false});
+    for(const type of ['touchend','touchcancel']){
+      button.addEventListener(type,e=>{
+        gesture(e);
+        if(activeTouch===null)return;
+        if(!Array.from(e.changedTouches).some(t=>t.identifier===activeTouch))return;
+        const id=activeTouch;activeTouch=null;
+        if(isShutter)releaseShutter('t'+id,type==='touchcancel');
+      },{passive:false});
+    }
+    button.addEventListener('pointerdown',e=>{
+      if(e.pointerType==='touch'||e.button!==0)return;
+      gesture(e);
+      if(isShutter){
+        beginShutter('p'+e.pointerId);
+        try{button.setPointerCapture(e.pointerId);}catch{}
+      }else toggleVideo();
+    });
+    if(isShutter){
+      for(const type of ['pointerup','pointercancel','lostpointercapture']){
+        button.addEventListener(type,e=>{
+          if(e.pointerType==='touch')return;
+          gesture(e);releaseShutter('p'+e.pointerId,type!=='pointerup');
+        });
+      }
+    }
+    button.addEventListener('click',e=>{
+      blockNative(e);
+      // Touch and mouse are already handled above. Only a genuine keyboard or
+      // assistive-technology activation should fall back to click.
+      if(performance.now()<suppressClickUntil||e.detail!==0)return;
+      if(!isShutter){toggleVideo();return;}
+      unlockAudio();
+      if(rec){stopRecording();return;}
+      if(live()&&!press&&!pending&&!work&&!finalizing)pending='photo';
+    });
+    // Explicit keyboard activation remains available after a touch interaction.
+    button.addEventListener('keydown',e=>{
+      if(e.key!=='Enter'&&e.key!==' ')return;
+      blockNative(e);
+      if(e.repeat)return;
+      suppressClickUntil=performance.now()+900;
+      if(!isShutter){toggleVideo();return;}
+      unlockAudio();
+      if(rec){stopRecording();return;}
+      if(live()&&!press&&!pending&&!work&&!finalizing)pending='photo';
+    });
+  }
+  bindCaptureButton(shutter,true);
+  bindCaptureButton(videoButton,false);
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden)return;clearTimeout(holdTimer);press=null;pending='';queuedStop=false;stopRecording(true);dock.hidden=true;
   });

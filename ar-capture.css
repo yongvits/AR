@@ -23,3 +23,7 @@ body:has(#mama-actions:not([hidden])) .fhy-capture .fhy-capture-result{bottom:ca
 .fhy-capture .fhy-video{position:absolute;top:13px;right:calc(50% + 46px);display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;border:1px solid #ffffff65;border-radius:12px;background:#151619ed;color:#fff;font-size:12px;touch-action:manipulation}
 .fhy-capture .fhy-video i{width:8px;height:8px;border-radius:50%;background:#ff5662}
 .fhy-capture.is-recording .fhy-video i{border-radius:2px}
+
+/* iOS long-press must be owned by the capture controls, not WebKit's selection UI. */
+.fhy-capture .fhy-capture-dock,.fhy-capture .fhy-capture-dock *{user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent;touch-action:none!important}
+.fhy-capture .fhy-shutter span,.fhy-capture .fhy-video span,.fhy-capture .fhy-video i,.fhy-capture .fhy-capture-hint{pointer-events:none}
