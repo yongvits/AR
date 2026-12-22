@@ -46,7 +46,7 @@
       frame.src = src;
       frame.alt = 'ภาพสแกน ' + label;
       frame.dataset.target = String(i + 1);
-      progress.textContent = (i + 1) + ' / ' + images.length + ' · ' + label + (i === 2 && params.has('mama') ? ' (เปิดผ่าน Preview Guide)' : '');
+      progress.textContent = (i + 1) + ' / ' + images.length + ' · ' + label;
       await visibleHold(1150);
     }
     const [src,label] = images[params.has('mama') ? 1 : 0];

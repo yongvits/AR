@@ -2,7 +2,7 @@ import {smooth} from './motion.mjs?v=1.6';
 
 // Staggered particles share one rise period so neighbors don't overtake.
 const seeds=Array.from({length:8},(_,i)=>({
- side:i%2?1:-1,phase:i/8,period:4.9,
+ side:i%2?1:-1,phase:i/8,period:7.5,
  lane:((i*11)%19)/19,size:((i*13)%17)/17,depth:((i*23+6)%29)/28-.5
 }));
 const clamp=(x)=>Math.max(0,Math.min(1,x));
@@ -15,7 +15,7 @@ export function projectBeans(t,width,height,x,y,roll,yaw,pitch,live){
  return seeds.map((seed,i)=>{
    const p=(t/seed.period+seed.phase)%1;
    const xx=(seed.side*(.44+seed.lane*.13)+Math.sin(p*6.2+seed.phase*6)*.035)*width;
-   const yy=(.48-p*1.15)*height;
+   const yy=(.48-p*1.76)*height;
    const zz=(seed.depth*.52+Math.sin(p*6.5+i)*.055)*width;
    const px=c*xx+s*zz, z1=-s*xx+c*zz;
    const py=cp*yy-sp*z1,z=sp*yy+cp*z1;

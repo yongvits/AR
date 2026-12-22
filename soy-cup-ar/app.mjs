@@ -1,6 +1,6 @@
 import {detect} from './tracker.mjs';
 import {placeCupLogo} from './placement.mjs?v=1.21';
-import {makeScene} from './mascot.mjs?v=1.21';
+import {makeScene} from './mascot.mjs?v=1.22';
 import {makePoseMotion} from './motion.mjs?v=1.21';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
 const template=await fetch('./target.json').then(r=>{if(!r.ok)throw Error('Target');return r.json()}).catch(()=>null);

@@ -1,6 +1,30 @@
-import {makeBeanField,projectBeans} from './soy-beans.mjs?v=1.11';
+import {makeBeanField,projectBeans} from './soy-beans.mjs?v=1.22';
 import {smooth} from './motion.mjs?v=1.21';
 export const smileEnvelope=age=>smooth(0,.24,age)*(1-smooth(1.65,2.48,age));
+// Local animation only: the cream sticker base stays locked to the image target.
+const pulse=(a,b,c,d,t)=>smooth(a,b,t)*(1-smooth(c,d,t));
+export function logoPlayMotion(t,smileAge=Infinity,still=false){
+ if(still)return {capY:0,capRoll:0,capSize:1,wordY:0,wordRoll:0,wordSize:1,blink:0};
+ const phase=((t%6.4)+6.4)%6.4, settle=smooth(0,.75,t);
+ const capPop=pulse(.55,.86,.98,1.54,phase);
+ const capReturn=pulse(1.37,1.53,1.60,1.85,phase);
+ const lettering=pulse(.95,1.24,1.40,1.96,phase);
+ const letterReturn=pulse(1.78,1.94,2.03,2.27,phase);
+ const react=pulse(0,.18,.34,.90,smileAge);
+ const wordReact=pulse(.10,.34,.47,1.02,smileAge);
+ const blink=Math.max(pulse(2.55,2.61,2.66,2.75,phase),
+                       pulse(2.84,2.90,2.95,3.04,phase),
+                       pulse(5.08,5.14,5.20,5.31,phase))*settle;
+ return {
+  capY:(-.45*Math.sin(t*2.15)-3.8*capPop+.9*capReturn-2.9*react)*settle,
+  capRoll:(.017*capPop-.006*capReturn+.013*react)*settle,
+  capSize:1+.008*capPop+.006*react,
+  wordY:(-.4*Math.sin(t*1.99)-2.7*lettering+.75*letterReturn-2.2*wordReact)*settle,
+  wordRoll:(-.014*lettering+.012*wordReact)*settle,
+  wordSize:1+.014*lettering+.009*wordReact,
+  blink
+ };
+}
 export function faceHit(p,x,y){
  if(!p||!p.fw||!p.fh)return false;
  const dx=x-p.x,dy=y-p.y,cr=Math.cos(p.roll),sr=Math.sin(p.roll),cy=Math.cos(p.yaw);
@@ -176,9 +200,9 @@ export function makeScene(canvas){
   if(plate)ctx.drawImage(plate,-plate.pad,-plate.pad,plate.width,plate.height);
   layer('shell',{thickness:5,front:false});
   layer('head');
-  const cap=still?0:Math.sin(t*2.15)*.5*p-.9*over;
-  layer('hat',{x:112,y:145,dy:cap,rot:still?0:-Math.sin(t*2.15)*.005*p,depth:1,cap:true});
-  const blink=still?0:Math.pow(Math.max(0,Math.cos((t-1.12)*1.41)),52)*smooth(.6,.96,t), eye=1-.88*blink;
+  const play=logoPlayMotion(t,smileAge,still);
+  layer('hat',{x:112,y:145,dy:play.capY,rot:play.capRoll,size:play.capSize,depth:1,cap:true});
+  const blink=play.blink, eye=1-.88*blink;
   if(grin<.995){
    const sy=eye*(1-.8*grin),opacityScale=1-grin,thickness=blink<.34?2:0;
    layer('eyeL',{x:126,y:218,sy,thickness,depth:4,opacityScale});
@@ -190,8 +214,7 @@ export function makeScene(canvas){
    layer('happyR',{x:169,y:212,depth,thickness:2.4,opacityScale});
    layer('mouth',{x:146,y:231,depth,thickness:2.7,opacityScale,size:still?1:.72+.28*grin});
   }
-  const wordBounce=still?0:4*(1-smooth(.16,.84,t))-.65*Math.sin(t*1.99)*p;
-  layer('wordmark',{x:126,y:299,dy:wordBounce,depth:3.1+.9*over,thickness:3.7});
+  layer('wordmark',{x:126,y:299,dy:play.wordY,rot:play.wordRoll,size:play.wordSize,depth:3.1+.9*over,thickness:3.7});
   ctx.restore();
   beanField.draw(ctx,w,h,particles,true);
   if(particles.length&&canvas.dataset.beanRenderer!==beanField.mode)canvas.dataset.beanRenderer=beanField.mode;

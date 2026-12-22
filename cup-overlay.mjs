@@ -1,7 +1,7 @@
 import {detect} from './soy-cup-ar/tracker.mjs';
 import {makePoseMotion} from './soy-cup-ar/motion.mjs?v=1.21';
 import {placeCupLogo} from './soy-cup-ar/placement.mjs?v=1.21';
-import {makeScene} from './soy-cup-ar/mascot.mjs?v=1.21';
+import {makeScene} from './soy-cup-ar/mascot.mjs?v=1.22';
 
 export async function createCupOverlay(host){
  const template=await fetch(new URL('./soy-cup-ar/target.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('Cup target unavailable');return r.json()});
