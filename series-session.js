@@ -72,7 +72,7 @@ export class WebARSession{
  presentFrame(){
   const c=this.mode==='camera'&&this.frameLock?this.snapshot:this.capture;
   if(this.background.width!==c.width||this.background.height!==c.height){this.background.width=c.width;this.background.height=c.height}
-  this.bc.drawImage(c,0,0);this.fhyHasCameraFrame=true
+  this.bc.drawImage(c,0,0);this.fhyHasCameraFrame=true;this.presentedFrame=(this.presentedFrame||0)+1
  }
  prepareAnchor(matrix,corners){
   this.camera.updateMatrixWorld(true);

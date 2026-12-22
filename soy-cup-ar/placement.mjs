@@ -7,9 +7,14 @@ export function placeCupLogo(pose,w,h) {
   const halfHeight=scale*(1.65*356/252)/2;
   const halfWidth=scale*1.65/2;
   const lift=pose.h*1.32+halfHeight+scale*.14;
-  const x=pose.x+Math.sin(ang)*lift;
-  const y=pose.y-Math.cos(ang)*lift;
+  const desiredX=pose.x+Math.sin(ang)*lift;
+  const desiredY=pose.y-Math.cos(ang)*lift;
   const extentX=Math.abs(Math.cos(ang))*halfWidth+Math.abs(Math.sin(ang))*halfHeight;
   const extentY=Math.abs(Math.sin(ang))*halfWidth+Math.abs(Math.cos(ang))*halfHeight;
-  return {x,y,scale,needsRoom:y-extentY<12||x-extentX<8||x+extentX>w-8};
+  const needsRoom=desiredY-extentY<12||desiredX-extentX<8||desiredX+extentX>w-8;
+  // When a close-up has no room above the rim, show the mascot at the nearest
+  // visible point at the approved size, rather than making it vanish. Framing
+  // the entire cup with space above it restores the exact elevated anchor.
+  const fit=(v,half,size,pad)=>half*2+pad*2>size?size/2:Math.max(half+pad,Math.min(size-half-pad,v));
+  return {x:fit(desiredX,extentX,w,8),y:fit(desiredY,extentY,h,12),scale,needsRoom};
 }

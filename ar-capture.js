@@ -206,8 +206,9 @@
       if(r.width>0&&r.height>0)ctx.drawImage(source,(r.left-box.left)*sx,(r.top-box.top)*sy,r.width*sx,r.height*sy);
     }
     ctx.fillStyle='#000';ctx.fillRect(0,0,output.width,output.height);
-    if(!renderer.software)draw(bg); // The CPU canvas already contains the camera layer.
+    if(!renderer.software||renderer.cupOverlay?.active)draw(bg);
     draw(top);
+    if(renderer.cupOverlay?.active&&!renderer.cupOverlay.canvas.hidden)draw(renderer.cupOverlay.canvas);
     return true;
   }
   host.addEventListener('click',()=>{if(live()){unlockAudio();reveal();}});

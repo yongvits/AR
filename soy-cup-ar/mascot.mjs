@@ -105,7 +105,7 @@ export function makeScene(canvas){
   strips.mouth=pathSprite(new Path2D('M122 227 Q146 235 170 225 C166 253 132 257 122 227Z'),`rgb(${gold.join(',')})`,`rgb(${goldRim.join(',')})`);
   ready=true;
  };
- img.src='./target.webp';
+ img.src=new URL('./target.webp',import.meta.url).href;
  const beanField=makeBeanField();
  function draw({w,h,x,y,scale,ang,t,visible,live,yaw=0,pitch=0,opacity=1,dt=16.7,smileAge=Infinity}){
   if(w!==viewW||h!==viewH){viewW=w;viewH=h;canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));}

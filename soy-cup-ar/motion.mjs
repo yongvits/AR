@@ -10,7 +10,7 @@ export function makePoseMotion(){
   if(target&&age<490&&dist(hit,target)<=Math.max(42,hit.w*.78)){
    target=hit;seen=now;candidate=null;return;
   }
-  if(!candidate||now-candidate.at>190||dist(hit,candidate.pose)>Math.max(17,hit.w*.32)){
+  if(!candidate||now-candidate.at>360||dist(hit,candidate.pose)>Math.max(17,hit.w*.32)){
    candidate={at:now,pose:hit,count:1};return;
   }
   candidate={at:now,pose:hit,count:candidate.count+1};
