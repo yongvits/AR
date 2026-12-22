@@ -1,7 +1,7 @@
 import {detect} from './soy-cup-ar/tracker.mjs';
-import {makePoseMotion} from './soy-cup-ar/motion.mjs?v=1.20';
-import {placeCupLogo} from './soy-cup-ar/placement.mjs?v=1.20';
-import {makeScene} from './soy-cup-ar/mascot.mjs?v=1.20';
+import {makePoseMotion} from './soy-cup-ar/motion.mjs?v=1.21';
+import {placeCupLogo} from './soy-cup-ar/placement.mjs?v=1.21';
+import {makeScene} from './soy-cup-ar/mascot.mjs?v=1.21';
 
 export async function createCupOverlay(host){
  const template=await fetch(new URL('./soy-cup-ar/target.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('Cup target unavailable');return r.json()});
@@ -23,7 +23,7 @@ export async function createCupOverlay(host){
   if(epoch!==ar.epoch){epoch=ar.epoch;clear();}
   const bg=ar.background,w=host.clientWidth,h=host.clientHeight;
   if(!bg?.width||!bg.height||!w||!h){clear();return false;}
-  if(now-lastScan>=80&&ar.presentedFrame!==lastSerial){
+  if(now-lastScan>=40&&ar.presentedFrame!==lastSerial){
    lastScan=now;lastSerial=ar.presentedFrame;
    // Use the exact presented camera image, including the same cover crop.
    const br=bg.getBoundingClientRect(),hr=host.getBoundingClientRect();

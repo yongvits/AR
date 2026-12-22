@@ -1,5 +1,5 @@
 import {makeBeanField,projectBeans} from './soy-beans.mjs?v=1.11';
-import {smooth} from './motion.mjs?v=1.20';
+import {smooth} from './motion.mjs?v=1.21';
 export const smileEnvelope=age=>smooth(0,.24,age)*(1-smooth(1.65,2.48,age));
 export function faceHit(p,x,y){
  if(!p||!p.fw||!p.fh)return false;
@@ -16,7 +16,7 @@ export function makeScene(canvas){
  if(!ctx)throw Error('Canvas unavailable');
  const dpr=Math.min(devicePixelRatio||1,1.8), reduce=matchMedia('(prefers-reduced-motion: reduce)');
  const img=new Image(), names=['shell','head','hat','eyeL','eyeR','wordmark'];
- let strips={},ready=false,viewW=0,viewH=0,hit=null;
+ let strips={},ready=false,viewW=0,viewH=0,hit=null,plate=null;
  function interpolation(x,p){
   if(x<p[0][0])return p[0][1];
   for(let j=1;j<p.length;j++){const [u,v]=p[j];if(x<=u){const [a,b]=p[j-1];return b+(v-b)*(x-a)/(u-a);}}
@@ -53,6 +53,37 @@ export function makeScene(canvas){
   const rgba=s.getImageData(0,0,w,h).data,alpha=new Float32Array(w*h);
   for(let i=0;i<alpha.length;i++)alpha[i]=Math.min(1,Math.max(0,(225-rgba[i*4+2])/220));
   const ids=regions(alpha,w,h);
+  // Solid die-cut backing fills the face, hat ring and letter counters so the
+  // printed mark underneath is never visible through the animated eyes/text.
+  // It follows the outline of the real logo, with a small cream border.
+  const pad=26,radius=12,pw=w+pad*2,ph=h+pad*2;
+  const left=new Int16Array(h),right=new Int16Array(h);
+  for(let y=0;y<h;y++){
+   left[y]=w;right[y]=-1;
+   for(let x=0;x<w;x++){const i=y*w+x;if(ids[i]>0&&ids[i]!==255&&alpha[i]>.30){left[y]=Math.min(left[y],x);right[y]=Math.max(right[y],x);}}
+  }
+  const silhouette=(r,fill)=>{
+   const c=fullCanvas(pw,ph),g=c.getContext('2d');
+   g.fillStyle=fill(g);
+   // Circular dilation of the complete outer silhouette (no interior holes).
+   for(let y=0;y<ph;y++){
+    let lo=pw,hi=-1;
+    for(let dy=-r;dy<=r;dy++){
+     const yy=y-pad+dy;if(yy<0||yy>=h||right[yy]<0)continue;
+     const d=Math.sqrt(r*r-dy*dy);lo=Math.min(lo,left[yy]+pad-d);hi=Math.max(hi,right[yy]+pad+d);
+    }
+    if(hi>=lo)g.fillRect(lo,y,hi-lo+1,1);
+   }
+   return c;
+  };
+  const edge=silhouette(radius+1,()=> '#c9994e');
+  const cream=silhouette(radius,g=>{const col=g.createLinearGradient(0,pad,0,h+pad);col.addColorStop(0,'#fffdf4');col.addColorStop(.58,'#fff3d7');col.addColorStop(1,'#f8e4ba');return col;});
+  // Cache the shadow and beveled edge at image-load time, not on every camera frame.
+  plate=fullCanvas(pw,ph);const pg=plate.getContext('2d');
+  pg.shadowColor='rgba(72,39,9,.36)';pg.shadowBlur=8;pg.shadowOffsetY=4;
+  pg.drawImage(edge,0,3);pg.shadowColor='transparent';pg.shadowBlur=0;
+  pg.drawImage(edge,0,0);pg.drawImage(cream,0,0);
+  plate.pad=pad;
   const paths=Object.fromEntries(names.map(name=>[name,{face:s.createImageData(w,h),rim:s.createImageData(w,h)}]));
   const fill=(layer,i,a,brightness)=>{
    if(a===0)return;
@@ -142,6 +173,7 @@ export function makeScene(canvas){
    }
    if(front)ctx.drawImage(v.face,0,0,252,356);ctx.restore();
   }
+  if(plate)ctx.drawImage(plate,-plate.pad,-plate.pad,plate.width,plate.height);
   layer('shell',{thickness:5,front:false});
   layer('head');
   const cap=still?0:Math.sin(t*2.15)*.5*p-.9*over;

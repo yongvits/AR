@@ -1,7 +1,7 @@
 import {detect} from './tracker.mjs';
-import {placeCupLogo} from './placement.mjs?v=1.20';
-import {makeScene} from './mascot.mjs?v=1.20';
-import {makePoseMotion} from './motion.mjs?v=1.20';
+import {placeCupLogo} from './placement.mjs?v=1.21';
+import {makeScene} from './mascot.mjs?v=1.21';
+import {makePoseMotion} from './motion.mjs?v=1.21';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
 const template=await fetch('./target.json').then(r=>{if(!r.ok)throw Error('Target');return r.json()}).catch(()=>null);
 const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
@@ -83,7 +83,7 @@ function loop(now){
  if(mode==='live'){
   visible=false;
   const vw=video.videoWidth,vh=video.videoHeight;
-  if(vw&&vh&&video.readyState>=2&&now-last>63){
+  if(vw&&vh&&video.readyState>=2&&now-last>40){
     last=now;const cover=Math.max(w/vw,h/vh),sw=w/cover,sh=h/cover;
     const unit=360/Math.max(w,h);const ww=Math.max(1,Math.round(w*unit)),hh=Math.max(1,Math.round(h*unit));
     if(frame.width!==ww||frame.height!==hh){frame.width=ww;frame.height=hh;}
