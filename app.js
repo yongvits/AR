@@ -123,7 +123,7 @@ try {
     ar=new WebARSession({host,renderer,camera,controls:{enabled:false},root,world,target:mamaOnly?"./mama-target.png":"./target.png",width:spec.width,series:mamaOnly?undefined:targetList,onSeriesTarget:id=>{if(chosen!==id){reset();mama?.setVisible(false);chosen=id;note("");}if(id==="mama")getMama();},
       onState:text=>{if(ar?.active)return;if(/Preparing/.test(text))status.textContent='กำลังเปิดกล้อง…';else if(/error|failed|requires|denied|unavailable/i.test(text))report(/denied/i.test(text)?'โปรดอนุญาตใช้กล้อง แล้วแตะเปิดกล้องอีกครั้ง':text);},
       onExit:()=>{reset();guide.hidden=false;root.visible=false;start.hidden=false;start.disabled=false;}});
-    if(!mamaOnly&&!demo){import('./cup-overlay.mjs?v=1.23').then(m=>m.createCupOverlay(host)).then(c=>{cupOverlay=c;renderer.cupOverlay=c;}).catch(e=>console.warn('Cup overlay unavailable',e));}
+    if(!mamaOnly&&!demo){import('./cup-overlay.mjs?v=1.24').then(m=>m.createCupOverlay(host)).then(c=>{cupOverlay=c;renderer.cupOverlay=c;}).catch(e=>console.warn('Cup overlay unavailable',e));}
     const [,introReady] = await Promise.all([ar.ready,window.arIntroComplete]);if(mamaOnly)getMama();
     let opening=false;
     async function openCamera(){

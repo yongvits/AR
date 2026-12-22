@@ -1,7 +1,7 @@
 import {detect} from './soy-cup-ar/tracker.mjs';
 import {makePoseMotion} from './soy-cup-ar/motion.mjs?v=1.21';
 import {placeCupLogo} from './soy-cup-ar/placement.mjs?v=1.21';
-import {makeScene} from './soy-cup-ar/mascot.mjs?v=1.23';
+import {makeScene} from './soy-cup-ar/mascot.mjs?v=1.24';
 import {makeCupInteraction} from './soy-cup-ar/interaction.mjs?v=1.23';
 
 export async function createCupOverlay(host){
@@ -19,7 +19,7 @@ export async function createCupOverlay(host){
  function clear(){canvas.hidden=true;hint.hidden=true;active=false;motion.reset();lastScan=-Infinity;lastSerial=-1;interaction.reset();tap=null;}
  host.addEventListener('pointerdown',e=>{if(active&&e.isPrimary!==false)tap={id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()};});
  host.addEventListener('pointercancel',()=>{tap=null;});
- host.addEventListener('pointerup',e=>{const start=tap;tap=null;if(!active||!start||start.id!==e.pointerId||performance.now()-start.at>650||Math.hypot(e.clientX-start.x,e.clientY-start.y)>8)return;const r=host.getBoundingClientRect();if(rig.hitFace?.(e.clientX-r.left,e.clientY-r.top))interaction.tap(performance.now());});
+ host.addEventListener('pointerup',e=>{const start=tap;tap=null;if(!active||!start||start.id!==e.pointerId||performance.now()-start.at>650||Math.hypot(e.clientX-start.x,e.clientY-start.y)>8)return;const r=host.getBoundingClientRect();if(rig.hitLogo?.(e.clientX-r.left,e.clientY-r.top))interaction.tap(performance.now());});
  function update(ar,now,otherLocked){
   if(!ar?.active||ar.mode!=='camera'||!ar.fhyHasCameraFrame||document.hidden||otherLocked){clear();return false;}
   if(epoch!==ar.epoch){epoch=ar.epoch;clear();}

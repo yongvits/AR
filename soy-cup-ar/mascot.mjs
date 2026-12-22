@@ -25,14 +25,14 @@ export function logoPlayMotion(t,smileAge=Infinity,still=false){
   blink
  };
 }
-export function faceHit(p,x,y){
- if(!p||!p.fw||!p.fh)return false;
+export function localLogoPoint(p,x,y){
+ if(!p||!p.fw||!p.fh)return null;
  const dx=x-p.x,dy=y-p.y,cr=Math.cos(p.roll),sr=Math.sin(p.roll),cy=Math.cos(p.yaw);
  const xx=(cr*dx+sr*dy)/cy;
  const yy=(-sr*dx+cr*dy-Math.sin(p.pitch)*Math.sin(p.yaw)*xx)/Math.cos(p.pitch);
- const u=126+xx*252/p.fw,v=178+yy*356/p.fh;
- return ((u-143)/40)**2+((v-218)/36)**2<=1;
+ return {u:126+xx*252/p.fw,v:178+yy*356/p.fh};
 }
+export function faceHit(p,x,y){const q=localLogoPoint(p,x,y);return !!q&&((q.u-143)/40)**2+((q.v-218)/36)**2<=1;}
 
 // Art is partitioned from the original isolated print, not redrawn.
 export function makeScene(canvas){
@@ -40,7 +40,7 @@ export function makeScene(canvas){
  if(!ctx)throw Error('Canvas unavailable');
  const dpr=Math.min(devicePixelRatio||1,1.8), reduce=matchMedia('(prefers-reduced-motion: reduce)');
  const img=new Image(), names=['shell','head','hat','eyeL','eyeR','wordmark'];
- let strips={},ready=false,viewW=0,viewH=0,hit=null,plate=null,steamSprite=null;
+ let strips={},ready=false,viewW=0,viewH=0,hit=null,plate=null,steamSprite=null,hitMask=null,faceBlush=null;
  function interpolation(x,p){
   if(x<p[0][0])return p[0][1];
   for(let j=1;j<p.length;j++){const [u,v]=p[j];if(x<=u){const [a,b]=p[j-1];return b+(v-b)*(x-a)/(u-a);}}
@@ -102,6 +102,40 @@ export function makeScene(canvas){
   };
   const edge=silhouette(radius+1,()=> '#c9994e');
   const cream=silhouette(radius,g=>{const col=g.createLinearGradient(0,pad,0,h+pad);col.addColorStop(0,'#fffdf4');col.addColorStop(.58,'#fff3d7');col.addColorStop(1,'#f8e4ba');return col;});
+  // Hit test the exact opaque die-cut silhouette, including the hat, face and
+  // wordmark. The shadow and the detached soybeans are not interactive targets.
+  hitMask={data:cream.getContext('2d').getImageData(0,0,pw,ph).data,w:pw,h:ph,pad,artW:w,artH:h};
+  // Flood the real negative-space face from a known interior point. Fill the
+  // enclosed eye gaps row by row so replaced expressions never reveal cream
+  // spots. The blush is drawn behind the gold hair, preserving its exact edge.
+  const faceArea=new Uint8Array(w*h),q=new Int32Array(w*h);
+  const xMin=Math.floor(w*94/252),xMax=Math.ceil(w*201/252),yMin=Math.floor(h*173/356),yMax=Math.ceil(h*264/356);
+  const sx=Math.floor(w*145/252),sy=Math.floor(h*230/356),seed=sy*w+sx;
+  let count=1;q[0]=seed;faceArea[seed]=1;
+  for(let i=0;i<count;i++){
+   const k=q[i],x=k%w,y=(k/w)|0;
+   for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){
+    const nx=x+dx,ny=y+dy,j=ny*w+nx;
+    if(nx<xMin||nx>=xMax||ny<yMin||ny>=yMax||faceArea[j]||alpha[j]>.38)continue;
+    faceArea[j]=1;q[count++]=j;
+   }
+  }
+  faceBlush=fullCanvas(w,h);const blush=faceBlush.getContext('2d');
+  const rose=blush.createLinearGradient(0,h*180/356,0,h*261/356);
+  rose.addColorStop(0,'#ffc6ad');rose.addColorStop(.56,'#ffad96');rose.addColorStop(1,'#ee7e75');
+  blush.fillStyle=rose;
+  for(let y=yMin;y<yMax;y++){
+   let min=w,max=-1;
+   for(let x=xMin;x<xMax;x++)if(faceArea[y*w+x]){min=Math.min(min,x);max=Math.max(max,x);}
+   if(max>=min)blush.fillRect(min-1,y,max-min+3,1);
+  }
+  blush.globalCompositeOperation='source-atop';
+  for(const [cx,cy] of [[119,229],[171,225]]){
+   const x=cx*w/252,y=cy*h/356,r=17*w/252;
+   const g=blush.createRadialGradient(x,y,1,x,y,r);g.addColorStop(0,'rgba(225,62,77,.82)');g.addColorStop(.55,'rgba(236,91,89,.52)');g.addColorStop(1,'rgba(240,117,106,0)');
+   blush.fillStyle=g;blush.fillRect(x-r,y-r,r*2,r*2);
+  }
+  blush.globalCompositeOperation='source-over';
   // Cache the shadow and beveled edge at image-load time, not on every camera frame.
   plate=fullCanvas(pw,ph);const pg=plate.getContext('2d');
   pg.shadowColor='rgba(72,39,9,.36)';pg.shadowBlur=8;pg.shadowOffsetY=4;
@@ -234,6 +268,7 @@ export function makeScene(canvas){
   const shake=still||!angry?0:1.5*Math.sin(angerAge*32)*(1-smooth(.20,.58,angerAge));
   ctx.save();ctx.translate(shake,jump);
   layer('shell',{thickness:5,front:false});
+  if(angry&&faceBlush){ctx.save();ctx.globalAlpha*=still?1:smooth(0,.17,angerAge)*(1-smooth(2.1,2.46,angerAge));ctx.drawImage(faceBlush,0,0,252,356);ctx.restore();}
   layer('head');
   const play=logoPlayMotion(t,angry?Infinity:smileAge,still);
   layer('hat',{x:112,y:145,dy:play.capY,rot:play.capRoll,size:play.capSize,depth:1,cap:true});
@@ -261,5 +296,11 @@ export function makeScene(canvas){
   beanField.draw(ctx,w,h,particles,true);
   if(particles.length&&canvas.dataset.beanRenderer!==beanField.mode)canvas.dataset.beanRenderer=beanField.mode;
  }
- return {draw,hitFace:(x,y)=>faceHit(hit,x,y)};
+ function hitLogo(x,y){
+  const q=localLogoPoint(hit,x,y);if(!q||!hitMask)return false;
+  const u=Math.round(q.u*hitMask.artW/252+hitMask.pad),v=Math.round(q.v*hitMask.artH/356+hitMask.pad);
+  if(u<0||v<0||u>=hitMask.w||v>=hitMask.h)return false;
+  return hitMask.data[(v*hitMask.w+u)*4+3]>75;
+ }
+ return {draw,hitLogo,hitFace:(x,y)=>faceHit(hit,x,y)};
 }

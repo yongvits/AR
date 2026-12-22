@@ -1,6 +1,6 @@
 import {detect} from './tracker.mjs';
 import {placeCupLogo} from './placement.mjs?v=1.21';
-import {makeScene} from './mascot.mjs?v=1.23';
+import {makeScene} from './mascot.mjs?v=1.24';
 import {makeCupInteraction} from './interaction.mjs?v=1.23';
 import {makePoseMotion} from './motion.mjs?v=1.21';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
@@ -47,12 +47,12 @@ stage.addEventListener('pointerup',e=>{
  const p=tap;tap=null;
  if(p.moved||Math.hypot(e.clientX-p.x,e.clientY-p.y)>8||performance.now()-p.at>650||e.target.closest('button'))return;
  const r=stage.getBoundingClientRect();
- if(rig.hitFace?.(e.clientX-r.left-stage.clientLeft,e.clientY-r.top-stage.clientTop))smile();
+ if(rig.hitLogo?.(e.clientX-r.left-stage.clientLeft,e.clientY-r.top-stage.clientTop))smile();
 });
 function say(s,h){if(status.textContent!==s)status.textContent=s;if(hint.textContent!==h)hint.textContent=h}
 function stop(){
  gen++; if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;video.removeAttribute('poster');
- camera.disabled=false;busy=false;mode='preview';angles(yaw,pitch);stage.tabIndex=0;stage.setAttribute('aria-label','พรีวิวโลโก้ ลากหรือใช้ปุ่มลูกศรเพื่อหมุน แตะหน้าหรือกด Enter ให้ยิ้ม');motion.reset();interaction.reset();stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้องสแกน';replay.textContent='เล่นแอนิเมชัน';say('พรีวิว · ไม่ใช้กล้อง','ลากเพื่อหมุน · แตะหน้าให้ยิ้ม');
+ camera.disabled=false;busy=false;mode='preview';angles(yaw,pitch);stage.tabIndex=0;stage.setAttribute('aria-label','พรีวิวโลโก้ ลากหรือใช้ปุ่มลูกศรเพื่อหมุน แตะโลโก้หรือกด Enter ให้ยิ้ม');motion.reset();interaction.reset();stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้องสแกน';replay.textContent='เล่นแอนิเมชัน';say('พรีวิว · ไม่ใช้กล้อง','ลากเพื่อหมุน · แตะโลโก้ให้ยิ้ม');
 }
 async function open(){
  if(mode!=='preview'){stop();return} if(busy)return;
@@ -96,7 +96,7 @@ function loop(now){
   let needsRoom=false;
   if(pose&&pose.opacity>0){visible=true;({x,y,scale,needsRoom}=placeCupLogo(pose,w,h));ang=pose.ang;opacity=pose.opacity;t=pose.t;}
   stage.classList.toggle('lock',!!pose?.locked);
-  if(pose?.locked)say('จับโลโก้แล้ว','แตะหน้าน้องให้ยิ้ม');
+  if(pose?.locked)say('จับโลโก้แล้ว','แตะโลโก้ให้ยิ้ม');
   else if(now-cameraStart>5400)say('กำลังหาโลโก้','หันโลโก้ตรง ๆ และหลบแสงสะท้อน');
  }
  rig.draw({w,h,x,y,scale,ang,t,visible,opacity,dt,...interaction.sample(now),live:mode==='live',yaw:mode==='preview'?pYaw:0,pitch:mode==='preview'?pPitch:0});
