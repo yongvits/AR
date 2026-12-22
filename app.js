@@ -1,6 +1,6 @@
 import { unzipSync } from './fflate.js';
 import * as T from './three.js';
-import { WebARSession } from './series-session.js?v=cup25';
+import { WebARSession } from './series-session.js?v=plane26';
 const $=id=>document.getElementById(id);
 const host=$('view'), guide=$('guide'), status=$('status'), start=$('start'), play=$('play'), mute=$('mute');
 const qs=new URLSearchParams(location.search), preview=qs.has('preview'), demo=qs.has('demo'), mamaOnly=qs.has('mama');

@@ -1,11 +1,12 @@
 import {compileSeries} from './series-controller.js?v=3';
+import {NativePlaneAssist} from './native-plane-flow.mjs?v=1.26';
 import {planeLockProjection} from './plane-lock.js?v=0.19';
 import {PoseFilter} from './pose-filter.js?v=0.19';
 import {Matrix4,Color} from './three.js';
 import {Stabilizer,homography,poseFromH} from './tracker-math.js?v=0.19';
 const HOLD_MS=220, AR_DEPTH=.45;
 export class WebARSession{
- constructor({host,renderer,camera,controls,root,world,target,width=.3,series,onSeriesTarget,onState,onExit}){Object.assign(this,{host,renderer,camera,controls,root,world,width,series,onSeriesTarget,onState,onExit});this.frameLock=true;this.baseProjection=new Matrix4();this.smooth=new Stabilizer();this.poseFilter=new PoseFilter();this.lastUpdate=performance.now();this.active=false;this.tracked=false;this.epoch=0;this.sequence=0;this.capture=document.createElement('canvas');this.cc=this.capture.getContext('2d',{willReadFrequently:true});this.snapshot=document.createElement('canvas');this.sc=this.snapshot.getContext('2d');this.background=document.createElement('canvas');this.bc=this.background.getContext('2d');host.prepend(this.background);this.background.style.display='none';this.video=document.createElement('video');this.video.muted=true;this.video.playsInline=true;this.video.setAttribute('playsinline','');this.video.autoplay=true;Object.assign(this.video.style,{position:'fixed',left:'-10000px',width:'1px',height:'1px'});host.prepend(this.video);this.ready=this.compile(target);this.resizeObserver=new ResizeObserver(()=>{if(this.active)this.layout()});this.resizeObserver.observe(host);window.addEventListener('pagehide',()=>this.dispose());document.addEventListener('visibilitychange',()=>{if(document.hidden&&this.active){this.stop();this.onState('AR paused. Press Start AR to resume.')}})}
+ constructor({host,renderer,camera,controls,root,world,target,width=.3,series,onSeriesTarget,onState,onExit}){Object.assign(this,{host,renderer,camera,controls,root,world,width,series,onSeriesTarget,onState,onExit});this.frameLock=true;this.assist=new NativePlaneAssist();this.lastFastShown=-Infinity;this.baseProjection=new Matrix4();this.smooth=new Stabilizer();this.poseFilter=new PoseFilter();this.lastUpdate=performance.now();this.active=false;this.tracked=false;this.epoch=0;this.sequence=0;this.capture=document.createElement('canvas');this.cc=this.capture.getContext('2d',{willReadFrequently:true});this.snapshot=document.createElement('canvas');this.sc=this.snapshot.getContext('2d');this.background=document.createElement('canvas');this.bc=this.background.getContext('2d');host.prepend(this.background);this.background.style.display='none';this.video=document.createElement('video');this.video.muted=true;this.video.playsInline=true;this.video.setAttribute('playsinline','');this.video.autoplay=true;Object.assign(this.video.style,{position:'fixed',left:'-10000px',width:'1px',height:'1px'});host.prepend(this.video);this.ready=this.compile(target);this.resizeObserver=new ResizeObserver(()=>{if(this.active)this.layout()});this.resizeObserver.observe(host);window.addEventListener('pagehide',()=>this.dispose());document.addEventListener('visibilitychange',()=>{if(document.hidden&&this.active){this.stop();this.onState('AR paused. Press Start AR to resume.')}})}
  async compile(url){
   if(this.series){
    this.firstMarkerId=this.series[0].id;
@@ -41,8 +42,8 @@ export class WebARSession{
   return open('Legacy');
  }
  async start(mode='camera'){this.stop();const token=this.epoch;this.onState('Preparing AR…');try{await this.ready;if(token!==this.epoch)return;if(mode==='camera'){if(!isSecureContext)throw Error('Camera requires HTTPS or localhost');if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera is unavailable in this browser');const stream=window.circusCameraWarmup?.take() || await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60,max:60}},audio:false});if(token!==this.epoch){stream.getTracks().forEach(t=>t.stop());return}this.stream=stream;this.video.srcObject=stream;this.video.style.display='block';this.video.style.opacity='0';await this.video.play();if(token!==this.epoch)return}this.mode=mode;this.fhyHasCameraFrame=false;this.active=true;this.started=performance.now();this.lastVideo=-1;this.pending=-1;this.busy=false;this.smooth.reset();this.poseFilter.reset();this.worker.postMessage({type:'reset'});this.lastPose=0;this.lastFramePose=null;this.hasAnchor=false;this.everLocked=false;this.goodFrames=0;this.lastFrameTime=null;this.lastCapture=-Infinity;this.layoutKey='';this.savedPixelRatio=this.renderer.getPixelRatio?.();this.renderer.setPixelRatio?.(Math.min(this.savedPixelRatio||1,1.25));this.controls.enabled=false;this.root.visible=false;this.root.matrixAutoUpdate=false;this.world.background=null;this.renderer.setClearColor?.(0,0);this.setCameraLayers();this.camera.position.set(0,0,0);this.camera.quaternion.identity();this.camera.fov=55;this.camera.near=.001;this.camera.far=100;this.layout();this.onState('Searching · point at the Pleng Pry target');this.raf=requestAnimationFrame(()=>this.tick())}catch(e){this.stop();this.onState(e.name==='NotAllowedError'?'Camera permission denied. Allow camera access, then press Start AR again.':e.message)}}
- stop(){this.epoch++;cancelAnimationFrame(this.raf);this.stream?.getTracks().forEach(t=>t.stop());this.stream=null;this.video.srcObject=null;const was=this.active;this.active=false;this.tracked=false;this.pending=-1;this.busy=false;this.root.visible=true;this.root.matrixAutoUpdate=true;this.root.matrix.identity();this.root.position.set(0,0,0);this.root.quaternion.identity();this.root.scale.set(1,1,1);this.controls.enabled=true;this.world.background=new Color('#252e34');this.renderer.setClearColor?.('#252e34',1);this.renderer.backgroundSource=null;this.background.style.display='none';this.video.style.display='none';this.poseFilter?.reset();this.lastFramePose=null;this.hasAnchor=false;this.camera.updateProjectionMatrix();if(this.savedPixelRatio)this.renderer.setPixelRatio?.(this.savedPixelRatio);Object.assign(this.renderer.domElement.style,{position:'',left:'',top:'',width:'',height:''});if(was)this.onExit?.()}
- tick(){if(!this.active)return;this.raf=requestAnimationFrame(()=>this.tick());const now=performance.now();this.update(now);const c=this.capture;if(this.busy||now-(this.lastCapture??-Infinity)<(window.fhyFps?15:33))return;if(this.mode==='camera'){if(this.video.readyState<2||this.lastVideo===this.video.currentTime){return}this.lastVideo=this.video.currentTime;const s=Math.min(640/this.video.videoWidth,480/this.video.videoHeight);const w=Math.round(this.video.videoWidth*s),h=Math.round(this.video.videoHeight*s);if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.layoutKey='';this.layout()}if(this.frameLock){
+ stop(){this.assist?.reset();this.lastFastShown=-Infinity;this.epoch++;cancelAnimationFrame(this.raf);this.stream?.getTracks().forEach(t=>t.stop());this.stream=null;this.video.srcObject=null;const was=this.active;this.active=false;this.tracked=false;this.pending=-1;this.busy=false;this.root.visible=true;this.root.matrixAutoUpdate=true;this.root.matrix.identity();this.root.position.set(0,0,0);this.root.quaternion.identity();this.root.scale.set(1,1,1);this.controls.enabled=true;this.world.background=new Color('#252e34');this.renderer.setClearColor?.('#252e34',1);this.renderer.backgroundSource=null;this.background.style.display='none';this.video.style.display='none';this.poseFilter?.reset();this.lastFramePose=null;this.hasAnchor=false;this.camera.updateProjectionMatrix();if(this.savedPixelRatio)this.renderer.setPixelRatio?.(this.savedPixelRatio);Object.assign(this.renderer.domElement.style,{position:'',left:'',top:'',width:'',height:''});if(was)this.onExit?.()}
+ tick(){if(!this.active)return;this.raf=requestAnimationFrame(()=>this.tick());const now=performance.now();this.update(now);this.advanceFast(now);const c=this.capture;if(this.busy||now-(this.lastCapture??-Infinity)<(window.fhyFps?15:33))return;if(this.mode==='camera'){if(this.video.readyState<2||this.lastVideo===this.video.currentTime){return}this.lastVideo=this.video.currentTime;const s=Math.min(640/this.video.videoWidth,480/this.video.videoHeight);const w=Math.round(this.video.videoWidth*s),h=Math.round(this.video.videoHeight*s);if(c.width!==w||c.height!==h){this.assist.reset();this.lastFastShown=-Infinity;c.width=w;c.height=h;this.layoutKey='';this.layout()}if(this.frameLock){
  const k=Math.min(1,1080/Math.max(this.video.videoWidth,this.video.videoHeight));
  const sw=Math.max(1,Math.round(this.video.videoWidth*k)),sh=Math.max(1,Math.round(this.video.videoHeight*k));
  if(this.snapshot.width!==sw||this.snapshot.height!==sh){this.snapshot.width=sw;this.snapshot.height=sh}
@@ -60,7 +61,7 @@ export class WebARSession{
  }
  setFrameLock(on){
   if(this.frameLock===on)return;
-  this.frameLock=on;
+  this.frameLock=on;this.assist.reset();this.lastFastShown=-Infinity;
   if(!this.active)return;
   // Discard the in-flight frame when changing how camera images are presented.
   this.pending=-1;this.busy=false;this.lastVideo=-1;this.lastCapture=-Infinity;
@@ -69,8 +70,8 @@ export class WebARSession{
   this.camera.updateProjectionMatrix();this.baseProjection.copy(this.camera.projectionMatrix);
   this.setCameraLayers();
  }
- presentFrame(){
-  const c=this.mode==='camera'&&this.frameLock?this.snapshot:this.capture;
+ presentFrame(source=null){
+  const c=source||(this.mode==='camera'&&this.frameLock?this.snapshot:this.capture);
   if(this.background.width!==c.width||this.background.height!==c.height){this.background.width=c.width;this.background.height=c.height}
   this.bc.drawImage(c,0,0);this.fhyHasCameraFrame=true;this.presentedFrame=(this.presentedFrame||0)+1
  }
@@ -92,11 +93,33 @@ export class WebARSession{
   cam.projectionMatrixInverse.copy(projection).invert();
   this.lastFramePose=frame;
  }
+ fastFresh(now){return this.frameLock&&this.mode==='camera'&&now-this.lastPose<520&&now-this.lastFastShown<115;}
+ advanceFast(now){
+  if(!this.active||!this.hasAnchor||!this.root.visible||!this.frameLock||this.mode!=='camera'||now-this.lastPose>520)return;
+  try{
+   const pair=this.assist.advance(this.video,now);if(!pair)return;
+   const frame=this.prepareAnchor(pair.matrix,pair.corners);if(!frame){this.assist.reset();return;}
+   this.finishAnchor(frame);this.presentFrame(pair.image);this.lastFastShown=now;
+  }catch(e){this.assist.reset();if(!this.fastWarning){this.fastWarning=true;console.warn('Fast frame fallback',e);}}
+ }
+ presentNativeFrame(frame,now){
+  try{
+   // Correct the short-term flow with real TraceAR corners, but never rewind
+   // the visible camera to an older worker frame if a fresh paired frame can
+   // already be tracked reliably.
+   const pair=this.assist.rebase(this.snapshot,frame,this.capture.width,this.capture.height,this.lastVideo,this.video,now);
+   if(!pair)return;
+   const corrected=pair.base?frame:this.prepareAnchor(pair.matrix,pair.corners);
+   if(corrected){this.finishAnchor(corrected);this.presentFrame(pair.image);if(!pair.base)this.lastFastShown=now;return;}
+   this.assist.reset();
+  }catch(e){this.assist.reset();if(!this.fastWarning){this.fastWarning=true;console.warn('Fast frame fallback',e);}}
+  this.finishAnchor(frame);this.presentFrame();
+ }
  result(r){
   if(!this.active||r.id!==this.pending)return;
   this.busy=false;
   if(r.targetId&&this.targetId!==r.targetId){
-   this.targetId=r.targetId;this.width=r.width;this.tw=r.tw;this.th=r.th;
+   this.targetId=r.targetId;this.width=r.width;this.tw=r.tw;this.th=r.th;this.assist.reset();this.lastFastShown=-Infinity;
    this.smooth.reset();this.poseFilter.reset();this.lastFramePose=null;this.lastFrameTime=null;
    this.hasAnchor=false;this.everLocked=true;this.goodFrames=0;this.lastPose=0;this.root.visible=false;
    this.onSeriesTarget?.(r.targetId);
@@ -118,7 +141,7 @@ export class WebARSession{
       validFrame=this.prepareAnchor(this.poseFilter.step(dt),r.corners);
       this.goodFrames=validFrame?(this.goodFrames||0)+1:0;
       accepted=!!validFrame&&(this.hasAnchor||!this.everLocked||this.goodFrames>=2);
-      if(accepted)this.finishAnchor(validFrame);
+      // Lock the pose together with its corresponding image below.
      }else{
       accepted=true;
       if(!this.hasAnchor){this.poseFilter.step(0,this.root.matrix);this.root.matrixWorldNeedsUpdate=true}
@@ -130,13 +153,14 @@ export class WebARSession{
   if(lock&&!validFrame)this.goodFrames=0;
   // Hold both the last correct camera frame and its pose on short losses.
   // Background and overlay must never be from different frames.
-  if(lock&&!accepted&&this.hasAnchor&&now-this.lastPose<HOLD_MS){
+  if(lock&&!accepted&&this.hasAnchor&&(now-this.lastPose<HOLD_MS||this.fastFresh(now))){
    this.onState(`${this.mode==='demo'?'SIMULATION':'CAMERA'} · HOLD`);
    return;
   }
-  if(lock||this.mode!=='camera')this.presentFrame();
+  if(lock&&accepted&&validFrame&&this.mode==='camera')this.presentNativeFrame(validFrame,now);
+  else{if(lock&&accepted&&validFrame)this.finishAnchor(validFrame);if(lock||this.mode!=='camera')this.presentFrame();}
   this.onDebug?.(r);
-  if(!accepted&&(lock||anchor.state==='LOST'||anchor.state==='ACQUIRING'))this.hasAnchor=false;
+  if(!accepted&&(lock||anchor.state==='LOST'||anchor.state==='ACQUIRING')){this.hasAnchor=false;this.assist.reset();this.lastFastShown=-Infinity;}
   if(anchor.state==='LOST'){this.poseFilter.reset();this.lastFramePose=null;this.lastFrameTime=null}
   this.tracked=accepted;
   this.root.visible=this.hasAnchor;
@@ -146,7 +170,7 @@ export class WebARSession{
  update(now){
   if(!this.active)return;
   const dt=Math.max(0,(now-this.lastUpdate)/1000);this.lastUpdate=Math.max(this.lastUpdate,now);
-  if(!this.hasAnchor||now-this.lastPose>350){this.root.visible=false;this.tracked=false;return}
+  if(!this.hasAnchor||(now-this.lastPose>350&&!this.fastFresh(now))){this.root.visible=false;this.tracked=false;return}
   if(!this.frameLock){this.poseFilter.step(dt,this.root.matrix);this.root.matrixWorldNeedsUpdate=true}
   this.root.visible=true
  }

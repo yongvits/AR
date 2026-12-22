@@ -4,13 +4,14 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const keys=['x','y','w','h','ang'];
 const valid=p=>p&&keys.every(k=>Number.isFinite(p[k]))&&p.w>0&&p.h>0;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-function gray(data,w,h){
+export function gray(data,w,h){
  const a=new Uint8Array(w*h);for(let i=0,j=0;i<a.length;i++,j+=4)a[i]=(77*data[j]+150*data[j+1]+29*data[j+2])>>8;return a;
 }
 const offsets=[-3,-1,0,1,3];
-function pickPoints(g,w,h,p){
+export function pickPoints(g,w,h,p,accept=null){
  const list=[],x0=Math.max(5,Math.floor(p.x-p.w*.51)),x1=Math.min(w-6,Math.ceil(p.x+p.w*.51)),y0=Math.max(5,Math.floor(p.y-p.h*.51)),y1=Math.min(h-6,Math.ceil(p.y+p.h*.68));
  for(let y=y0;y<=y1;y+=3)for(let x=x0;x<=x1;x+=3){
+  if(accept&&!accept(x,y))continue;
   let xx=0,yy=0,xy=0;
   for(const dy of [-2,0,2])for(const dx of [-2,0,2]){
    const k=(y+dy)*w+x+dx,gx=g[k+1]-g[k-1],gy=g[k+w]-g[k-w];
@@ -23,7 +24,7 @@ function pickPoints(g,w,h,p){
  for(const k of list){if(points.every(q=>distance(k,q)>=sep)){points.push(k);if(points.length>=20)break;}}
  return points;
 }
-function matchPoint(a,b,w,h,p,vx,vy,r=5){
+export function matchPoint(a,b,w,h,p,vx,vy,r=5){
  const x=Math.round(p.x),y=Math.round(p.y);
  if(x<4||x>=w-4||y<4||y>=h-4)return null;
  const vals=[];let mean=0,ss=0;
@@ -50,8 +51,8 @@ function fromPair(p,q){
  if(s<.84||s>1.19||Math.abs(Math.atan2(b,a))>.24)return null;
  return {a,b,tx:p.u-a*p.x+b*p.y,ty:p.v-b*p.x-a*p.y};
 }
-const map=(m,x,y)=>({x:m.a*x-m.b*y+m.tx,y:m.b*x+m.a*y+m.ty});
-function fit(matches){
+export const map=(m,x,y)=>({x:m.a*x-m.b*y+m.tx,y:m.b*x+m.a*y+m.ty});
+export function fit(matches){
  let best=[],err=Infinity;
  for(let i=0;i<matches.length;i++)for(let j=i+1;j<matches.length;j++){
   const m=fromPair(matches[i],matches[j]);if(!m)continue;
