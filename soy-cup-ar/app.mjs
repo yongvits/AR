@@ -2,12 +2,12 @@ import {detect} from './tracker.mjs';
 import {placeCupLogo} from './placement.mjs?v=1.21';
 import {makeScene} from './mascot.mjs?v=1.24';
 import {makeCupInteraction} from './interaction.mjs?v=1.23';
-import {makePoseMotion} from './motion.mjs?v=1.21';
+import {makeCupFrameSource} from './frame-source.mjs?v=1.25';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
 const template=await fetch('./target.json').then(r=>{if(!r.ok)throw Error('Target');return r.json()}).catch(()=>null);
 const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
 let stream=null, mode='preview', busy=false, gen=0,last=0, start=performance.now(), cameraStart=0;
-const motion=makePoseMotion();
+const pairedCamera=document.createElement('canvas');Object.assign(pairedCamera.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none'});pairedCamera.hidden=true;stage.insertBefore(pairedCamera,art);const source=makeCupFrameSource(template,pairedCamera);
 const guide=new Image();guide.src='./target.webp';
 let rig;
 try{rig=makeScene(art)}catch{
@@ -52,7 +52,7 @@ stage.addEventListener('pointerup',e=>{
 function say(s,h){if(status.textContent!==s)status.textContent=s;if(hint.textContent!==h)hint.textContent=h}
 function stop(){
  gen++; if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;video.removeAttribute('poster');
- camera.disabled=false;busy=false;mode='preview';angles(yaw,pitch);stage.tabIndex=0;stage.setAttribute('aria-label','พรีวิวโลโก้ ลากหรือใช้ปุ่มลูกศรเพื่อหมุน แตะโลโก้หรือกด Enter ให้ยิ้ม');motion.reset();interaction.reset();stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้องสแกน';replay.textContent='เล่นแอนิเมชัน';say('พรีวิว · ไม่ใช้กล้อง','ลากเพื่อหมุน · แตะโลโก้ให้ยิ้ม');
+ camera.disabled=false;busy=false;mode='preview';angles(yaw,pitch);stage.tabIndex=0;stage.setAttribute('aria-label','พรีวิวโลโก้ ลากหรือใช้ปุ่มลูกศรเพื่อหมุน แตะโลโก้หรือกด Enter ให้ยิ้ม');source.reset();interaction.reset();stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้องสแกน';replay.textContent='เล่นแอนิเมชัน';say('พรีวิว · ไม่ใช้กล้อง','ลากเพื่อหมุน · แตะโลโก้ให้ยิ้ม');
 }
 async function open(){
  if(mode!=='preview'){stop();return} if(busy)return;
@@ -62,10 +62,10 @@ async function open(){
  let timed=false;
  const timeout=setTimeout(()=>{if(req!==gen)return;timed=true;stop();say('กล้องยังไม่พร้อม','ลองเปิดใน Safari และตรวจสิทธิ์กล้อง');},16000);
  try{
-  const src=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:960},height:{ideal:720}}});
+  const src=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:960},height:{ideal:720},frameRate:{ideal:60,max:60}}});
   if(req!==gen){src.getTracks().forEach(t=>t.stop());return;}
   stream=src;video.srcObject=src;await video.play();if(req!==gen)return;
-  busy=false;mode='live';motion.reset();interaction.reset();stage.tabIndex=-1;stage.setAttribute('aria-label','ภาพกล้องและโลโก้ AR');stage.classList.add('live');camera.textContent='ปิดกล้อง';replay.textContent='กลับพรีวิว';cameraStart=performance.now();
+  busy=false;mode='live';source.reset();interaction.reset();stage.tabIndex=-1;stage.setAttribute('aria-label','ภาพกล้องและโลโก้ AR');stage.classList.add('live');camera.textContent='ปิดกล้อง';replay.textContent='กลับพรีวิว';cameraStart=performance.now();
   say('กำลังหาโลโก้','หันโลโก้เข้ากล้องตรง ๆ');
   src.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>{if(req===gen){stop();say('กล้องหยุดทำงาน','กดเปิดกล้องเพื่อเริ่มอีกครั้ง');}}));
  }catch(e){
@@ -83,16 +83,7 @@ function loop(now){
  let x=w/2,y=h*.49,scale=Math.min(w/2.55,h/2.98),ang=0,visible=true,opacity=1,t=Math.max(0,(now-start)/1000);
  if(mode==='live'){
   visible=false;
-  const vw=video.videoWidth,vh=video.videoHeight;
-  if(vw&&vh&&video.readyState>=2&&now-last>40){
-    last=now;const cover=Math.max(w/vw,h/vh),sw=w/cover,sh=h/cover;
-    const unit=360/Math.max(w,h);const ww=Math.max(1,Math.round(w*unit)),hh=Math.max(1,Math.round(h*unit));
-    if(frame.width!==ww||frame.height!==hh){frame.width=ww;frame.height=hh;}
-    ctx.drawImage(video,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,ww,hh);
-    const f=detect(ctx.getImageData(0,0,ww,hh).data,ww,hh,template);
-    if(f)motion.observe({x:f.x*w/ww,y:f.y*h/hh,w:f.w*w/ww,h:f.h*h/hh,ang:f.ang},now);
-  }
-  const pose=motion.sample(now);
+  const pose=source.read(video,w,h,now);pairedCamera.hidden=!pose||pose.opacity<=0;
   let needsRoom=false;
   if(pose&&pose.opacity>0){visible=true;({x,y,scale,needsRoom}=placeCupLogo(pose,w,h));ang=pose.ang;opacity=pose.opacity;t=pose.t;}
   stage.classList.toggle('lock',!!pose?.locked);

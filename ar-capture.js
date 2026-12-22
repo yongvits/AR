@@ -206,9 +206,9 @@
       if(r.width>0&&r.height>0)ctx.drawImage(source,(r.left-box.left)*sx,(r.top-box.top)*sy,r.width*sx,r.height*sy);
     }
     ctx.fillStyle='#000';ctx.fillRect(0,0,output.width,output.height);
-    if(!renderer.software||renderer.cupOverlay?.active)draw(bg);
-    draw(top);
-    if(renderer.cupOverlay?.active&&!renderer.cupOverlay.canvas.hidden)draw(renderer.cupOverlay.canvas);
+    if(renderer.cupOverlay?.active&&!renderer.cupOverlay.cameraCanvas.hidden){
+      draw(renderer.cupOverlay.cameraCanvas);draw(renderer.cupOverlay.canvas);
+    }else{if(!renderer.software)draw(bg);draw(top);}
     return true;
   }
   host.addEventListener('click',()=>{if(live()){unlockAudio();reveal();}});
