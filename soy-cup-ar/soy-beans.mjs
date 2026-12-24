@@ -46,8 +46,8 @@ function bake(k){
   const scar=(1-smooth(.52,1.02,Math.hypot((x-.18)/.25,(Y+.15+.12*(x-.18))/.057)))*smooth(.37,.68,z)*.93;
   const n=(j*dim+i)*4;
   im.data[n]=255*((.37+.59*lit+.20*glow+.13*edge)*(1-scar)+.48*scar);
-  im.data[n+1]=255*((.255+.63*lit+.14*glow+.085*edge)*(1-scar)+.36*scar);
-  im.data[n+2]=255*((.027+.17*lit+.09*glow+.025*edge)*(1-scar)+.105*scar);
+  im.data[n+1]=255*((.175+.55*lit+.17*glow+.085*edge)*(1-scar)+.275*scar);
+  im.data[n+2]=255*((.045+.30*lit+.10*glow+.025*edge)*(1-scar)+.105*scar);
   im.data[n+3]=255*Math.min(1,Math.sqrt(disc)*5);
  }
  ctx.putImageData(im,0,0);return out;

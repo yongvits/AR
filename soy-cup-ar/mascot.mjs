@@ -1,4 +1,4 @@
-import {makeBeanField,projectBeans} from './soy-beans.mjs?v=1.27';
+import {makeBeanField,projectBeans} from './soy-beans.mjs?v=1.28';
 import {smooth} from './motion.mjs?v=1.21';
 export const smileEnvelope=age=>smooth(0,.24,age)*(1-smooth(1.65,2.48,age));
 // Local animation only: the cream sticker base stays locked to the image target.
@@ -70,7 +70,7 @@ export function makeScene(canvas){
   return ids;
  }
  // Match the current printed brand colors. Keep the tracking bitmap unchanged.
- const gold=[255,210,24],goldRim=[185,137,10];
+ const gold=[238,193,58],goldRim=[174,130,29];
  const ink=[31,31,30],inkRim=[13,14,14];
  function fullCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
  img.onload=()=>{
