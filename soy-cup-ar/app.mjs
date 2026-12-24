@@ -1,6 +1,6 @@
 import {detect} from './tracker.mjs';
 import {placeCupLogo} from './placement.mjs?v=1.21';
-import {makeScene} from './mascot.mjs?v=1.24';
+import {makeScene} from './mascot.mjs?v=1.27';
 import {makeCupInteraction} from './interaction.mjs?v=1.23';
 import {makeCupFrameSource} from './frame-source.mjs?v=1.25';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');

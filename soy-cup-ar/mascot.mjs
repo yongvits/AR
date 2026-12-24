@@ -1,4 +1,4 @@
-import {makeBeanField,projectBeans} from './soy-beans.mjs?v=1.22';
+import {makeBeanField,projectBeans} from './soy-beans.mjs?v=1.27';
 import {smooth} from './motion.mjs?v=1.21';
 export const smileEnvelope=age=>smooth(0,.24,age)*(1-smooth(1.65,2.48,age));
 // Local animation only: the cream sticker base stays locked to the image target.
@@ -69,7 +69,9 @@ export function makeScene(canvas){
   }
   return ids;
  }
- const gold=[211,132,5],goldRim=[154,90,22];
+ // Match the current printed brand colors. Keep the tracking bitmap unchanged.
+ const gold=[255,210,24],goldRim=[185,137,10];
+ const ink=[31,31,30],inkRim=[13,14,14];
  function fullCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
  img.onload=()=>{
   const w=img.naturalWidth,h=img.naturalHeight,src=fullCanvas(w,h),s=src.getContext('2d',{willReadFrequently:true});
@@ -100,8 +102,8 @@ export function makeScene(canvas){
    }
    return c;
   };
-  const edge=silhouette(radius+1,()=> '#c9994e');
-  const cream=silhouette(radius,g=>{const col=g.createLinearGradient(0,pad,0,h+pad);col.addColorStop(0,'#fffdf4');col.addColorStop(.58,'#fff3d7');col.addColorStop(1,'#f8e4ba');return col;});
+  const edge=silhouette(radius+1,()=> '#b5afa2');
+  const cream=silhouette(radius,g=>{const col=g.createLinearGradient(0,pad,0,h+pad);col.addColorStop(0,'#fffef9');col.addColorStop(.58,'#fffdf6');col.addColorStop(1,'#ede8db');return col;});
   // Hit test the exact opaque die-cut silhouette, including the hat, face and
   // wordmark. The shadow and the detached soybeans are not interactive targets.
   hitMask={data:cream.getContext('2d').getImageData(0,0,pw,ph).data,w:pw,h:ph,pad,artW:w,artH:h};
@@ -138,16 +140,31 @@ export function makeScene(canvas){
   blush.globalCompositeOperation='source-over';
   // Cache the shadow and beveled edge at image-load time, not on every camera frame.
   plate=fullCanvas(pw,ph);const pg=plate.getContext('2d');
-  pg.shadowColor='rgba(72,39,9,.36)';pg.shadowBlur=8;pg.shadowOffsetY=4;
+  pg.shadowColor='rgba(25,25,23,.30)';pg.shadowBlur=8;pg.shadowOffsetY=4;
   pg.drawImage(edge,0,3);pg.shadowColor='transparent';pg.shadowBlur=0;
   pg.drawImage(edge,0,0);pg.drawImage(cream,0,0);
   plate.pad=pad;
   const paths=Object.fromEntries(names.map(name=>[name,{face:s.createImageData(w,h),rim:s.createImageData(w,h)}]));
-  const fill=(layer,i,a,brightness)=>{
+  // A color-only stencil follows the white printed ring. Use the exact
+  // original alpha for every edge; the stencil never changes geometry/target.
+  const beanMask=fullCanvas(w,h),bm=beanMask.getContext('2d');
+  bm.scale(w/252,h/356);bm.fillStyle='#fff';
+  bm.fill(new Path2D('M139 22 Q121 20 108 34 C118 45 120 56 110 66 C95 80 78 82 65 64 C46 73 29 76 30 97 C30 127 54 144 94 145 C139 151 185 123 193 88 C204 55 179 29 164 25 Q151 18 139 22Z'));
+  const beanColor= bm.getImageData(0,0,w,h).data;
+  // The small Thai lettering is black, while the large OON OON remains gold.
+  // Mask only the wordmark layer, not the silhouette or printed target.
+  const thaiMask=fullCanvas(w,h),tm=thaiMask.getContext('2d');
+  tm.scale(w/252,h/356);tm.fillStyle='#fff';
+  tm.fill(new Path2D('M97 277 L110 271 L130 269 L145 268 L161 263 L186 259 L193 273 L190 283 L179 286 L171 292 L163 300 L151 300 L133 304 L111 302 L98 302 Z'));
+  const thaiColor=tm.getImageData(0,0,w,h).data;
+  const fill=(layer,i,a,brightness,colorWeight=0)=>{
    if(a===0)return;
    const f=layer.face.data,r=layer.rim.data;
-   f[i]=gold[0]+brightness;f[i+1]=gold[1]+brightness*.74;f[i+2]=gold[2]+brightness*.18;f[i+3]=a;
-   r[i]=goldRim[0];r[i+1]=goldRim[1];r[i+2]=goldRim[2];r[i+3]=a;
+   for(let k=0;k<3;k++){
+    f[i+k]=ink[k]+(gold[k]-ink[k])*colorWeight+brightness*(.52+.38*colorWeight);
+    r[i+k]=inkRim[k]+(goldRim[k]-inkRim[k])*colorWeight;
+   }
+   f[i+3]=r[i+3]=a;
   };
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const i=y*w+x,px=x*252/w,py=y*356/h;
@@ -163,14 +180,15 @@ export function makeScene(canvas){
     const v=ids[ny*w+nx];if(v){id=v;best=d2;}
    }
    if(!id||id===255)continue;
-   if(id!==1){fill(paths[id===2?'eyeL':id===3?'eyeR':'wordmark'],i*4,a,shine);continue;}
-   fill(paths.shell,i*4,a,shine);
+   if(id!==1){fill(paths[id===2?'eyeL':id===3?'eyeR':'wordmark'],i*4,a,shine,id===4?1-thaiColor[i*4+3]/255:0);continue;}
+   const bean=beanColor[i*4+3]/255;
+   fill(paths.shell,i*4,a,shine,bean);
    // Same original ink on both sides of the hidden seam. There is no sidewall
    // on that internal cut, only on the complete original silhouette.
    const seam=interpolation(px,hatLine);
    const taper=smooth(42,68,px)*(1-smooth(175,193,px));
    if(py>=seam-(1+7*taper))fill(paths.head,i*4,a,shine);
-   if(py<seam)fill(paths.hat,i*4,a,shine);
+   if(py<seam)fill(paths.hat,i*4,a,shine,bean);
 
   }
   for(const name of names){
@@ -189,17 +207,17 @@ export function makeScene(canvas){
   };
   for(const [name,x,y] of [['happyL',126,218],['happyR',169,212]]){
    const path=new Path2D();path.moveTo(x-7,y+2);path.quadraticCurveTo(x,y-7,x+7,y+2);
-   strips[name]=pathSprite(path,`rgb(${gold.join(',')})`,`rgb(${goldRim.join(',')})`,3.3);
+   strips[name]=pathSprite(path,`rgb(${ink.join(',')})`,`rgb(${inkRim.join(',')})`,3.3);
   }
-  strips.mouth=pathSprite(new Path2D('M122 227 Q146 235 170 225 C166 253 132 257 122 227Z'),`rgb(${gold.join(',')})`,`rgb(${goldRim.join(',')})`);
+  strips.mouth=pathSprite(new Path2D('M122 227 Q146 235 170 225 C166 253 132 257 122 227Z'),`rgb(${ink.join(',')})`,`rgb(${inkRim.join(',')})`);
   // Original small gold shapes, not emoji overlays; all expressions retain relief.
   for(const [name,x,y,side] of [['angryL',126,218,1],['angryR',169,212,-1]]){
    const path=new Path2D();
    path.moveTo(x-8,y-10-4*side);path.lineTo(x+8,y-10+4*side);
    path.moveTo(x-7,y-1-2*side);path.quadraticCurveTo(x,y+3,x+7,y-1+2*side);
-   strips[name]=pathSprite(path,`rgb(${gold.join(',')})`,`rgb(${goldRim.join(',')})`,4.2);
+   strips[name]=pathSprite(path,`rgb(${ink.join(',')})`,`rgb(${inkRim.join(',')})`,4.2);
   }
-  strips.angryMouth=pathSprite(new Path2D('M130 237 Q146 222 162 237'),`rgb(${gold.join(',')})`,`rgb(${goldRim.join(',')})`,4.8);
+  strips.angryMouth=pathSprite(new Path2D('M130 237 Q146 222 162 237'),`rgb(${ink.join(',')})`,`rgb(${inkRim.join(',')})`,4.8);
   // Bake one soft, shaded steam cloud; reuse it for each rising puff.
   steamSprite=fullCanvas(128,104);const sg=steamSprite.getContext('2d');
   for(const [cx,cy,r] of [[40,61,34],[65,39,36],[91,60,31],[62,73,29]]){

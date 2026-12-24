@@ -1,6 +1,6 @@
 import {makeCupFrameSource} from './soy-cup-ar/frame-source.mjs?v=1.25';
 import {placeCupLogo} from './soy-cup-ar/placement.mjs?v=1.21';
-import {makeScene} from './soy-cup-ar/mascot.mjs?v=1.24';
+import {makeScene} from './soy-cup-ar/mascot.mjs?v=1.27';
 import {makeCupInteraction} from './soy-cup-ar/interaction.mjs?v=1.23';
 
 export async function createCupOverlay(host){
