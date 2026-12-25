@@ -1,9 +1,9 @@
 import {makeCupSound} from './sound.mjs?v=1.30';
-import {detect} from './tracker.mjs?v=1.30';
-import {placeCupLogo} from './placement.mjs?v=1.30';
-import {makeScene} from './mascot.mjs?v=1.30';
+import {detect} from './tracker.mjs?v=1.31';
+import {placeCupLogo} from './placement.mjs?v=1.31';
+import {makeScene} from './mascot.mjs?v=1.31';
 import {makeCupInteraction} from './interaction.mjs?v=1.23';
-import {makeCupFrameSource} from './frame-source.mjs?v=1.30';
+import {makeCupFrameSource} from './frame-source.mjs?v=1.31';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
 const template=await fetch('./target.json?v=1.29').then(r=>{if(!r.ok)throw Error('Target');return r.json()}).catch(()=>null);
 const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
@@ -82,19 +82,19 @@ function loop(now){
  const w=stage.clientWidth,h=stage.clientHeight;
  const dt=lastDraw?Math.min(90,now-lastDraw):16.7;lastDraw=now;
  const smoothing=1-Math.exp(-dt/55);pYaw+=(yaw-pYaw)*smoothing;pPitch+=(pitch-pPitch)*smoothing;
- let x=w/2,y=h*.49,scale=Math.min(w/2.55,h/2.98),ang=0,aspect=1,shear=0,visible=true,opacity=1,t=Math.max(0,(now-start)/1000);
+ let x=w/2,y=h*.49,scale=Math.min(w/2.55,h/2.98),ang=0,aspect=1,shear=0,projective=null,visible=true,opacity=1,t=Math.max(0,(now-start)/1000);
  if(mode==='live'){
   visible=false;
   const pose=source.read(video,w,h,now);pairedCamera.hidden=!pose||pose.opacity<=0;
   let needsRoom=false;
-  if(pose&&pose.opacity>0){visible=true;({x,y,scale,aspect,shear,needsRoom}=placeCupLogo(pose,w,h));ang=pose.ang;opacity=pose.opacity;t=pose.t;}
+  if(pose&&pose.opacity>0){visible=true;({x,y,scale,aspect,shear,projective,needsRoom}=placeCupLogo(pose,w,h));ang=pose.ang;opacity=pose.opacity;t=pose.t;}
   stage.classList.toggle('lock',!!pose?.locked);
   if(pose?.locked&&!hadLock)sound.play('pop');
   hadLock=!!pose?.locked;
   if(pose?.locked)say('จับโลโก้แล้ว','แตะโลโก้ให้ยิ้ม');
   else if(now-cameraStart>5400)say('กำลังหาโลโก้','หันโลโก้ตรง ๆ และหลบแสงสะท้อน');
  }
- rig.draw({w,h,x,y,scale,aspect,shear,ang,t,visible,opacity,dt,...interaction.sample(now),live:mode==='live',yaw:mode==='preview'?pYaw:0,pitch:mode==='preview'?pPitch:0});
+ rig.draw({w,h,x,y,scale,aspect,shear,projective,ang,t,visible,opacity,dt,...interaction.sample(now),live:mode==='live',yaw:mode==='preview'?pYaw:0,pitch:mode==='preview'?pPitch:0});
 }
 requestAnimationFrame(loop);
 document.querySelector('#sample').onclick=async()=>{

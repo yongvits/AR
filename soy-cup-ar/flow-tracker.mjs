@@ -1,7 +1,8 @@
-import {detect} from './tracker.mjs?v=1.30';
+import {detect,refineTracked} from './tracker.mjs?v=1.31';
+import {matrix,project,inverse,decompose,flowMatrix,sane} from './projective.mjs?v=1.31';
 import {smooth} from './motion.mjs?v=1.21';
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-const keys=['x','y','w','h','ang','shear'];
+const keys=['x','y','w','h','ang','shear','px','py'];
 const valid=p=>p&&keys.every(k=>Number.isFinite(p[k]))&&p.w>0&&p.h>0;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function gray(data,w,h){
@@ -9,9 +10,12 @@ export function gray(data,w,h){
 }
 const offsets=[-3,-1,0,1,3];
 export function pickPoints(g,w,h,p,accept=null){
- const list=[],x0=Math.max(5,Math.floor(p.x-p.w*.51)),x1=Math.min(w-6,Math.ceil(p.x+p.w*.51)),y0=Math.max(5,Math.floor(p.y-p.h*.51)),y1=Math.min(h-6,Math.ceil(p.y+p.h*.68));
+ const M=matrix(p),corners=[[-.58,-.57],[.58,-.57],[-.68,.83],[.68,.83]].map(([u,v])=>project(M,u,v));
+ const list=[],x0=Math.max(5,Math.floor(Math.min(...corners.map(q=>q.x)))),x1=Math.min(w-6,Math.ceil(Math.max(...corners.map(q=>q.x)))),y0=Math.max(5,Math.floor(Math.min(...corners.map(q=>q.y)))),y1=Math.min(h-6,Math.ceil(Math.max(...corners.map(q=>q.y))));
+
  for(let y=y0;y<=y1;y+=3)for(let x=x0;x<=x1;x+=3){
   if(accept&&!accept(x,y))continue;
+  const q=inverse(M,x,y);if(!q||q.v<-.55||q.v>.82||Math.abs(q.u)>(q.v>.49?.68:.54))continue;
   let xx=0,yy=0,xy=0;
   for(const dy of [-2,0,2])for(const dx of [-2,0,2]){
    const k=(y+dy)*w+x+dx,gx=g[k+1]-g[k-1],gy=g[k+w]-g[k-w];
@@ -70,8 +74,8 @@ export function fit(matches){
  return {a,b,tx:u-a*x+b*y,ty:v-b*x-a*y,points:best.map(p=>({x:p.u,y:p.v})),inliers:best.length};
 }
 export function makeCupFrameTracker(template){
- let prev=null,points=[],pose=null,shown=null,candidate=null,serial=0,lastColor=-Infinity,lastSeen=-Infinity,lastVerified=-Infinity,start=0,vx=0,vy=0,width=0,height=0,quality=0;
- function reset(){prev=pose=shown=candidate=null;points=[];serial=0;lastColor=lastSeen=lastVerified=-Infinity;vx=vy=quality=0;width=height=0;}
+ let prev=null,points=[],pose=null,shown=null,candidate=null,serial=0,lastColor=-Infinity,lastCoarse=-Infinity,lastSeen=-Infinity,lastVerified=-Infinity,start=0,vx=0,vy=0,width=0,height=0,quality=0;
+ function reset(){prev=pose=shown=candidate=null;points=[];serial=0;lastColor=lastCoarse=lastSeen=lastVerified=-Infinity;vx=vy=quality=0;width=height=0;}
  function setPose(p,g,w,h,now){pose={...p};shown={...p};prev=g;points=pickPoints(g,w,h,p);vx=vy=0;lastVerified=lastSeen=start=now;candidate=null;}
  function process(data,w,h,now){
   if(width!==w||height!==h){reset();width=w;height=h;}
@@ -82,16 +86,22 @@ export function makeCupFrameTracker(template){
    const matches=points.map(p=>matchPoint(prev,g,w,h,p,clamp(vx,-8,8),clamp(vy,-8,8))).filter(Boolean);
    const tf=matches.length>=5?fit(matches):null;
    if(tf){
-    const center=map(tf,pose.x,pose.y),s=Math.hypot(tf.a,tf.b);
-    vx=center.x-pose.x;vy=center.y-pose.y;
-    pose={...pose,x:center.x,y:center.y,w:pose.w*s,h:pose.h*s,ang:clamp(pose.ang+Math.atan2(tf.b,tf.a),-.70,.70)};
+    const next=decompose(flowMatrix(matches,tf,pose));
+    if(sane(next)){vx=next.x-pose.x;vy=next.y-pose.y;pose={...pose,...next};}
+    else {const center=map(tf,pose.x,pose.y),s=Math.hypot(tf.a,tf.b);vx=center.x-pose.x;vy=center.y-pose.y;pose={...pose,x:center.x,y:center.y,w:pose.w*s,h:pose.h*s,ang:clamp(pose.ang+Math.atan2(tf.b,tf.a),-.9,.9)};}
     points=tf.points;quality=tf.inliers;flowed=true;lastSeen=now;
    }
   }
   // Periodic logo recognition corrects optical-flow drift, and immediately
   // recovers when too many feature points are obscured by glare.
-  if(!flowed||now-lastColor>=165){
-   lastColor=now;const c=detect(data,w,h,template);
+  if(!flowed||now-lastColor>=100){
+   lastColor=now;
+   const prior=pose&&now-lastVerified<750?refineTracked(data,w,h,template,pose):null;
+   let c=prior;
+   if(!prior||prior.score<.79||(prior.coverage>.91&&now-lastCoarse>450)){
+    lastCoarse=now;const fresh=detect(data,w,h,template);
+    if(fresh&&(!prior||(fresh.score>prior.score+.009&&fresh.coverage>.90)))c=fresh;
+   }
    if(valid(c)){
     if(!pose){
      if(candidate&&now-candidate.at<360&&distance(c,candidate.pose)<Math.max(12,c.w*.34))setPose(c,g,w,h,now);
@@ -100,14 +110,14 @@ export function makeCupFrameTracker(template){
      // Color-only fallback must agree with the last good anchor (or twice
      // confirm a substantially different position).
      if(distance(c,pose)<Math.max(18,c.w*.55) || (candidate&&now-candidate.at<360&&distance(c,candidate.pose)<Math.max(12,c.w*.34))){
-      const old=pose;pose={...c,ang:Math.abs(c.ang-old.ang)<.14?old.ang*.8+c.ang*.2:c.ang};
+      const old=pose;pose={...c};
       vx=clamp(pose.x-old.x,-8,8);vy=clamp(pose.y-old.y,-8,8);points=pickPoints(g,w,h,pose);lastSeen=lastVerified=now;candidate=null;quality=0;
      }else candidate={pose:c,at:now};
     }else if(distance(c,pose)<Math.max(12,c.w*.28)){
-     const d=distance(c,pose),mix=d>4?.32:.13;
+     const d=distance(c,pose),mix=c.score>.86?.58:d>4?.35:.16;
      for(const k of ['x','y'])pose[k]+=(c[k]-pose[k])*mix;
-     for(const k of ['w','h','shear'])pose[k]+=(c[k]-pose[k])*(c.score>.80?.48:mix);
-     if(Math.abs(c.ang-pose.ang)>.028)pose.ang+=(c.ang-pose.ang)*(c.score>.80?.32:.12);
+     for(const k of ['w','h','shear','px','py'])pose[k]+=(c[k]-pose[k])*(c.score>.80?.76:mix);
+     if(Math.abs(c.ang-pose.ang)>.028)pose.ang+=(c.ang-pose.ang)*(c.score>.80?.54:.12);
      lastVerified=now;
     }
    }
@@ -120,7 +130,7 @@ export function makeCupFrameTracker(template){
    if(Math.abs(shown.w-pose.w)>.45)shown.w=pose.w;
    if(Math.abs(shown.h-pose.h)>.45)shown.h=pose.h;
    if(Math.abs(shown.ang-pose.ang)>.006)shown.ang=pose.ang;
-   if(Math.abs(shown.shear-pose.shear)>.006)shown.shear=pose.shear;
+   for(const k of ['shear','px','py'])if(Math.abs(shown[k]-pose[k])>.004)shown[k]=pose[k];
   }else if(!flowed)points=[];
   prev=g;
   return sample(now);

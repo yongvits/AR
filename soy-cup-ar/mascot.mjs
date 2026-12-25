@@ -1,3 +1,5 @@
+import {makePlaneRenderer} from './plane-render.mjs?v=1.31';
+import {inverse} from './projective.mjs?v=1.31';
 import {makeBeanField,projectBeans} from './soy-beans.mjs?v=1.28';
 import {smooth} from './motion.mjs?v=1.21';
 export const smileEnvelope=age=>smooth(0,.24,age)*(1-smooth(1.65,2.48,age));
@@ -27,6 +29,7 @@ export function logoPlayMotion(t,smileAge=Infinity,still=false){
 }
 export function localLogoPoint(p,x,y){
  if(!p||!p.fw||!p.fh)return null;
+ if(p.projective)return inverse(p.projective,x,y);
  const dx=x-p.x,dy=y-p.y,cr=Math.cos(p.roll),sr=Math.sin(p.roll),cy=Math.cos(p.yaw);
  const localY=-sr*dx+cr*dy;
  const xx=(cr*dx+sr*dy-(p.shear||0)*localY)/cy;
@@ -37,8 +40,9 @@ export function faceHit(p,x,y){const q=localLogoPoint(p,x,y);return !!q&&((q.u-1
 
 // Art is partitioned from the original isolated print, not redrawn.
 export function makeScene(canvas){
- const ctx=canvas.getContext('2d',{alpha:true});
- if(!ctx)throw Error('Canvas unavailable');
+ const screen=canvas.getContext('2d',{alpha:true});let ctx=screen;
+ if(!screen)throw Error('Canvas unavailable');
+ let plane=null,local=null;const margin=72,lw=252+2*margin,lh=356+2*margin;
  const dpr=Math.min(devicePixelRatio||1,1.8), reduce=matchMedia('(prefers-reduced-motion: reduce)');
  const img=new Image(), names=['shell','head','hat','eyeL','eyeR','wordmark'];
  let strips={},ready=false,viewW=0,viewH=0,hit=null,plate=null,livePlate=null,steamSprite=null,hitMask=null,faceBlush=null;
@@ -242,7 +246,8 @@ export function makeScene(canvas){
    ctx.drawImage(steamSprite,-width/2,-width*.41,width,width*.82);ctx.restore();
   }
  }
- function draw({w,h,x,y,scale,aspect=1,shear=0,ang,t,visible,live,yaw=0,pitch=0,opacity=1,dt=16.7,smileAge=Infinity,tapAge=Infinity,angerAge=Infinity}){
+ function draw({w,h,x,y,scale,aspect=1,shear=0,projective=null,ang,t,visible,live,yaw=0,pitch=0,opacity=1,dt=16.7,smileAge=Infinity,tapAge=Infinity,angerAge=Infinity}){
+  ctx=screen;
   if(w!==viewW||h!==viewH){viewW=w;viewH=h;canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   if(!ready||!visible){hit=null;if(canvas.dataset.smile!=='off')canvas.dataset.smile='off';return;}
@@ -251,18 +256,27 @@ export function makeScene(canvas){
   const grow=live?1:.76+.24*p+.048*over;
   const fw=scale*1.65*grow,fh=fw*356/252*(live?aspect:1),lift=still||live?0:(1-p)*scale*.35+Math.sin(t*1.84)*scale*.030*p;
   const atY=(live?y:Math.max(y,fh*.5+10))+lift;
-  hit=opacity>.4?{x,y:atY,roll:ang+sway,yaw,pitch,fw,fh,shear:live?shear:0}:null;
+  hit=opacity>.4?{x,y:atY,roll:ang+sway,yaw,pitch,fw,fh,shear:live?shear:0,projective:live?projective:null}:null;
   const angry=Number.isFinite(angerAge)&&angerAge>=0&&angerAge<2.5;
   const grin=angry?0:smileEnvelope(smileAge);
   const smileState=grin>.015?'on':'off';if(canvas.dataset.smile!==smileState)canvas.dataset.smile=smileState;
   canvas.dataset.expression=angry?'angry':grin>.015?'smile':'neutral';
   const particles=projectBeans(still?1.85:t,fw,fh,x,atY,ang+sway,yaw,pitch,live).map(p=>({...p,alpha:p.alpha*opacity}));
   beanField.draw(ctx,w,h,particles,false);
-  ctx.save();ctx.globalAlpha=opacity;ctx.translate(x,atY);ctx.rotate(ang+sway);
-  if(live)ctx.transform(1,0,shear,1,0,0);
+  const warped=live&&projective;
+  if(warped){
+   if(!local){local=fullCanvas(Math.round(lw*1.5),Math.round(lh*1.5));plane=makePlaneRenderer();}
+   ctx=local.getContext('2d');ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,local.width,local.height);
+   ctx.setTransform(local.width/lw,0,0,local.height/lh,margin*local.width/lw,margin*local.height/lh);
+   ctx.save();ctx.globalAlpha=opacity;
+  }else{
+   ctx.save();ctx.globalAlpha=opacity;ctx.translate(x,atY);ctx.rotate(ang+sway);
+   if(live)ctx.transform(1,0,shear,1,0,0);
+   const cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
+   ctx.transform(cy,sp*Math.sin(yaw),0,cp,0,0);
+   ctx.scale(fw/252,fh/356);ctx.translate(-126,-178);
+  }
   const cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
-  ctx.transform(cy,sp*Math.sin(yaw),0,cp,0,0);
-  ctx.scale(fw/252,fh/356);ctx.translate(-126,-178);
   function layer(name,{x=126,y=178,dy=0,rot=0,sy=1,size=1,depth=0,thickness=0,front=true,opacityScale=1,cap=false}={}){
    const v=strips[name];ctx.save();ctx.globalAlpha*=opacityScale;
    const dx0=Math.tan(yaw)*depth,dy0=-Math.tan(pitch)*depth/cy;
@@ -314,6 +328,7 @@ export function makeScene(canvas){
   layer('wordmark',{x:126,y:277,dy:play.wordY,rot:play.wordRoll,size:play.wordSize,depth:3.1+.9*over,thickness:3.7});
   ctx.restore();
   ctx.restore();
+  if(warped){ctx=screen;plane.draw(ctx,local,projective,w,h,margin,lw,lh);}
   beanField.draw(ctx,w,h,particles,true);
   if(particles.length&&canvas.dataset.beanRenderer!==beanField.mode)canvas.dataset.beanRenderer=beanField.mode;
  }

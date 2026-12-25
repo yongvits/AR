@@ -1,3 +1,4 @@
+import {matrix,sane} from './projective.mjs?v=1.31';
 const gw=26,gh=38;
 export function segment(rgba,w,h){
  const mask=new Uint8Array(w*h);
@@ -31,11 +32,11 @@ export function train(mask,w,h,box){return {ratio:box.w/box.h,pattern:Array.from
 export function detect(data,w,h,template){
  const m=segment(data,w,h);let best=null;
  for(const b of components(m,w,h).slice(0,6)){
-   if(b.w<30||b.h<39||b.n<400||b.w/b.h<.47||b.w/b.h>1.19||b.y1+b.h*.12>=h)continue;
+   if(b.w<30||b.h<39||b.n<400||b.w/b.h<.42||b.w/b.h>1.19||b.y1+b.h*.12>=h)continue;
    for(const ang of [0,-.13,.13,-.25,.25]){
     const a=Math.abs(ang), c=Math.cos(a),s=Math.sin(a);
     const sx=(b.w*c-b.h*s)/(c*c-s*s),sy=(b.h*c-b.w*s)/(c*c-s*s);
-    if(sx/sy<template.ratio*.73||sx/sy>template.ratio*1.33)continue;
+    if(sx/sy<template.ratio*.65||sx/sy>template.ratio*1.46)continue;
     for(const shift of [0,-.04,.04]){
     const g=grid(m,w,h,b.x+sx*shift,b.y,sx,sy,ang);
     let agree=0,tot=0,letter=0,letterTot=0,holes=0,holeTot=0;
@@ -48,38 +49,53 @@ export function detect(data,w,h,template){
     if(score>.67&&type>.30&&holes/holeTot>.67&&(!best||score>best.score))best={x:b.x+sx*shift,y:b.y,w:sx,h:sy,ang,score};
    }}
  }if(!best)return null;
- // Refine the accepted silhouette against the complete logo, not just its
- // bounding box. Independent axes and shear adapt to a turned postcard.
- const coarse={...best,shear:0};
- const score=p=>{
-  const a=grid(m,w,h,p.x,p.y,p.w,p.h,p.ang,p.shear);
-  let agree=0,tot=0;
-  for(let i=0;i<a.length;i++){const t=template.pattern[i],q=a[i];agree+=2*Math.min(t,q);tot+=t+q;}
-  return agree/Math.max(1,tot);
- };
- const improve=seed=>{
- let pose={...seed,score:score(seed)};
- for(const step of [1,1,.5,.5,.25]){
-  const delta={x:coarse.w*.035*step,y:coarse.h*.035*step,w:coarse.w*.065*step,h:coarse.h*.065*step,ang:.075*step,shear:.065*step};
-  for(const k of ['x','y','w','h','ang','shear']){
-   let selected=pose;
-   for(const dir of [-1,1]){
-    const q={...pose,[k]:pose[k]+dir*delta[k]};
-    if(Math.abs(q.shear)>.15||Math.abs(q.ang)>.50||q.w/coarse.w<.83||q.w/coarse.w>1.17||q.h/coarse.h<.83||q.h/coarse.h>1.17)continue;
-    q.score=score(q);
-    if(q.score>selected.score+.001)selected=q;
+ return refineMask(m,w,h,template,{...best,shear:0,px:0,py:0},false);
+}
+// Compare the projected image grid with the gold mask. For a previously
+// confirmed target, score only the camera-visible portion, with a coverage gate.
+function evaluate(m,w,h,template,p){
+ const H=matrix(p);let agree=0,tot=0,covered=0,visibleGold=0,totalGold=0;
+ for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){
+  let hits=0,n=0;const t=template.pattern[j*gw+i];totalGold+=t;
+  for(const a of [.24,.76])for(const b of [.24,.76]){
+   const u=(i+a)/gw*1.4-.7,v=(j+b)/gh*1.55-.65,d=1+H[6]*u+H[7]*v;
+   if(d<.40)continue;
+   const x=Math.floor((H[0]*u+H[1]*v+H[2])/d),y=Math.floor((H[3]*u+H[4]*v+H[5])/d);
+   if(x<0||x>=w||y<0||y>=h)continue;n++;hits+=m[y*w+x];
+  }
+  if(n){const q=hits/n,weight=n/4;agree+=weight*2*Math.min(t,q);tot+=weight*(t+q);covered+=weight;visibleGold+=weight*t;}
+ }
+ const coverage=Math.min(covered/(gw*gh),visibleGold/Math.max(1,totalGold));
+ return {score:agree/Math.max(1,tot),coverage};
+}
+function refineMask(m,w,h,template,seed,tracked){
+ const coarse={...seed,px:seed.px||0,py:seed.py||0,shear:seed.shear||0};
+ const merit=p=>p.score-(p.coverage<.7?(.7-p.coverage)*.25:0);
+ const trySeed=start=>{
+  let pose={...start,...evaluate(m,w,h,template,start)};
+  for(const step of tracked?[.8,.45,.22]:[1,1,.5,.5,.25]){
+   const delta={x:coarse.w*.035*step,y:coarse.h*.035*step,w:coarse.w*.07*step,h:coarse.h*.07*step,ang:.08*step,shear:.07*step,px:.085*step,py:.085*step};
+   for(const k of ['x','y','w','h','ang','shear','px','py']){
+    let selected=pose;
+    for(const dir of [-1,1]){
+     const q={...pose,[k]:pose[k]+dir*delta[k]};
+     if(!sane(q)||q.w/coarse.w<.79||q.w/coarse.w>1.24||q.h/coarse.h<.79||q.h/coarse.h>1.24)continue;
+     Object.assign(q,evaluate(m,w,h,template,q));
+     if(q.coverage>=.56&&merit(q)>merit(selected)+.0009)selected=q;
+    }
+    pose=selected;
    }
-   pose=selected;
   }
- }
- return pose;
+  return pose;
  };
- let pose=improve(coarse);
- if(pose.score<.91){
-  for(const shear of [-.10,.10]){
-   const q=improve({...coarse,shear,ang:coarse.ang+shear*.75});
-   if(q.score>pose.score+.002)pose=q;
-  }
+ let pose=trySeed(coarse);
+ if(!tracked&&pose.score<.91)for(const shear of [-.10,.10]){
+   const q=trySeed({...coarse,shear,ang:coarse.ang+shear*.75});if(merit(q)>merit(pose)+.002)pose=q;
  }
+ if(pose.coverage<.56||pose.score<(tracked?.71:.67))return null;
  return pose;
+}
+export function refineTracked(data,w,h,template,pose){
+ if(!sane(pose))return null;
+ return refineMask(segment(data,w,h),w,h,template,pose,true);
 }
