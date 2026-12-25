@@ -1,7 +1,7 @@
-import {detect} from './tracker.mjs';
+import {detect} from './tracker.mjs?v=1.30';
 import {smooth} from './motion.mjs?v=1.21';
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-const keys=['x','y','w','h','ang'];
+const keys=['x','y','w','h','ang','shear'];
 const valid=p=>p&&keys.every(k=>Number.isFinite(p[k]))&&p.w>0&&p.h>0;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function gray(data,w,h){
@@ -84,7 +84,7 @@ export function makeCupFrameTracker(template){
    if(tf){
     const center=map(tf,pose.x,pose.y),s=Math.hypot(tf.a,tf.b);
     vx=center.x-pose.x;vy=center.y-pose.y;
-    pose={x:center.x,y:center.y,w:pose.w*s,h:pose.h*s,ang:clamp(pose.ang+Math.atan2(tf.b,tf.a),-.70,.70)};
+    pose={...pose,x:center.x,y:center.y,w:pose.w*s,h:pose.h*s,ang:clamp(pose.ang+Math.atan2(tf.b,tf.a),-.70,.70)};
     points=tf.points;quality=tf.inliers;flowed=true;lastSeen=now;
    }
   }
@@ -105,8 +105,9 @@ export function makeCupFrameTracker(template){
      }else candidate={pose:c,at:now};
     }else if(distance(c,pose)<Math.max(12,c.w*.28)){
      const d=distance(c,pose),mix=d>4?.32:.13;
-     for(const k of ['x','y','w','h'])pose[k]+=(c[k]-pose[k])*mix;
-     if(Math.abs(c.ang-pose.ang)>.16)pose.ang+=(c.ang-pose.ang)*.1;
+     for(const k of ['x','y'])pose[k]+=(c[k]-pose[k])*mix;
+     for(const k of ['w','h','shear'])pose[k]+=(c[k]-pose[k])*(c.score>.80?.48:mix);
+     if(Math.abs(c.ang-pose.ang)>.028)pose.ang+=(c.ang-pose.ang)*(c.score>.80?.32:.12);
      lastVerified=now;
     }
    }
@@ -119,6 +120,7 @@ export function makeCupFrameTracker(template){
    if(Math.abs(shown.w-pose.w)>.45)shown.w=pose.w;
    if(Math.abs(shown.h-pose.h)>.45)shown.h=pose.h;
    if(Math.abs(shown.ang-pose.ang)>.006)shown.ang=pose.ang;
+   if(Math.abs(shown.shear-pose.shear)>.006)shown.shear=pose.shear;
   }else if(!flowed)points=[];
   prev=g;
   return sample(now);

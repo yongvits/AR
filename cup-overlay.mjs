@@ -1,6 +1,7 @@
-import {makeCupFrameSource} from './soy-cup-ar/frame-source.mjs?v=1.25';
-import {placeCupLogo} from './soy-cup-ar/placement.mjs?v=1.29';
-import {makeScene} from './soy-cup-ar/mascot.mjs?v=1.29';
+import {makeCupSound} from './soy-cup-ar/sound.mjs?v=1.30';
+import {makeCupFrameSource} from './soy-cup-ar/frame-source.mjs?v=1.30';
+import {placeCupLogo} from './soy-cup-ar/placement.mjs?v=1.30';
+import {makeScene} from './soy-cup-ar/mascot.mjs?v=1.30';
 import {makeCupInteraction} from './soy-cup-ar/interaction.mjs?v=1.23';
 
 export async function createCupOverlay(host){
@@ -13,19 +14,20 @@ export async function createCupOverlay(host){
  const hint=document.createElement('div');
  Object.assign(hint.style,{position:'absolute',top:'max(14px, env(safe-area-inset-top))',left:'50%',transform:'translateX(-50%)',padding:'7px 13px',borderRadius:'14px',background:'#151915b8',color:'#fff8e8',textAlign:'center',maxWidth:'90%',fontSize:'13px',zIndex:'3',pointerEvents:'none'});
  hint.textContent='หันโลโก้เข้ากล้องตรง ๆ';hint.hidden=true;hint.setAttribute('role','status');host.append(hint);
- const interaction=makeCupInteraction();
+ const interaction=makeCupInteraction(),sound=makeCupSound(host,{fixed:true});
+ window.fhyCupSound=sound;
  let active=false,lastDraw=0,tap=null,epoch=-1;
- function clear(){canvas.hidden=true;hint.hidden=true;active=false;source.reset();interaction.reset();tap=null;}
+ function clear(){canvas.hidden=true;hint.hidden=true;active=false;sound.setActive(false);source.reset();interaction.reset();tap=null;}
  host.addEventListener('pointerdown',e=>{if(active&&e.isPrimary!==false)tap={id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()};});
  host.addEventListener('pointercancel',()=>{tap=null;});
- host.addEventListener('pointerup',e=>{const start=tap;tap=null;if(!active||!start||start.id!==e.pointerId||performance.now()-start.at>650||Math.hypot(e.clientX-start.x,e.clientY-start.y)>8)return;const r=host.getBoundingClientRect();if(rig.hitLogo?.(e.clientX-r.left,e.clientY-r.top))interaction.tap(performance.now());});
+ host.addEventListener('pointerup',e=>{const start=tap;tap=null;if(!active||!start||start.id!==e.pointerId||performance.now()-start.at>650||Math.hypot(e.clientX-start.x,e.clientY-start.y)>8)return;const r=host.getBoundingClientRect();if(rig.hitLogo?.(e.clientX-r.left,e.clientY-r.top)){sound.unlock();sound.play(interaction.tap(performance.now()));}});
  function update(ar,now,otherLocked){
   if(!ar?.active||ar.mode!=='camera'||document.hidden||otherLocked){clear();return false;}
   if(epoch!==ar.epoch){epoch=ar.epoch;clear();}
   const w=host.clientWidth,h=host.clientHeight;
   const pose=source.read(ar.video,w,h,now),dt=lastDraw?Math.min(90,now-lastDraw):16.7;lastDraw=now;
-  if(!pose||pose.opacity<=0){if(active)interaction.reset();active=false;canvas.hidden=true;cameraCanvas.hidden=true;hint.hidden=true;return false;}
-  const position=placeCupLogo(pose,w,h);active=true;cameraCanvas.hidden=false;canvas.hidden=false;hint.hidden=!position.needsRoom;
+  if(!pose||pose.opacity<=0){if(active)interaction.reset();active=false;sound.setActive(false);canvas.hidden=true;cameraCanvas.hidden=true;hint.hidden=true;return false;}
+  const position=placeCupLogo(pose,w,h);active=true;sound.setActive(true);cameraCanvas.hidden=false;canvas.hidden=false;hint.hidden=!position.needsRoom;
   rig.draw({w,h,...position,ang:pose.ang,t:pose.t,visible:true,opacity:pose.opacity,dt,...interaction.sample(now),live:true,yaw:0,pitch:0});
   return true;
  }

@@ -36,6 +36,7 @@
     }catch{}
   }
   function unlockAudio(){
+    window.fhyCupSound?.unlock();
     try{
       const Audio=window.AudioContext||window.webkitAudioContext;
       if(!Audio)return;
@@ -143,8 +144,12 @@
       if(!stream.getVideoTracks().some(t=>t.readyState!=='ended'))throw Error('No canvas video track');
       let chosen, track=null;
       try{
-        // Only attach a live effect-audio track. Mama has no audio stream to encode.
-        if(music&&musicElement&&!musicElement.paused&&!musicElement.muted&&audio?.state==='running'){
+        // Record the synthetic cup sound without a microphone. Preserve the
+        // legacy music path for other scenes, and fall back to silent video.
+        window.fhyCupSound?.unlock();
+        const cupTrack=window.fhyCupSound?.stream?.getAudioTracks()[0];
+        if(cupTrack){track=cupTrack.clone();stream.addTrack(track);}
+        else if(music&&musicElement&&!musicElement.paused&&!musicElement.muted&&audio?.state==='running'){
           track=musicDestination?.stream.getAudioTracks()[0]?.clone() || null;
           if(track){if(stream.addTrack)stream.addTrack(track);else{track.stop();track=null;}}
         }

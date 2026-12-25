@@ -28,8 +28,9 @@ export function logoPlayMotion(t,smileAge=Infinity,still=false){
 export function localLogoPoint(p,x,y){
  if(!p||!p.fw||!p.fh)return null;
  const dx=x-p.x,dy=y-p.y,cr=Math.cos(p.roll),sr=Math.sin(p.roll),cy=Math.cos(p.yaw);
- const xx=(cr*dx+sr*dy)/cy;
- const yy=(-sr*dx+cr*dy-Math.sin(p.pitch)*Math.sin(p.yaw)*xx)/Math.cos(p.pitch);
+ const localY=-sr*dx+cr*dy;
+ const xx=(cr*dx+sr*dy-(p.shear||0)*localY)/cy;
+ const yy=(localY-Math.sin(p.pitch)*Math.sin(p.yaw)*xx)/Math.cos(p.pitch);
  return {u:126+xx*252/p.fw,v:178+yy*356/p.fh};
 }
 export function faceHit(p,x,y){const q=localLogoPoint(p,x,y);return !!q&&((q.u-143)/40)**2+((q.v-218)/36)**2<=1;}
@@ -40,7 +41,7 @@ export function makeScene(canvas){
  if(!ctx)throw Error('Canvas unavailable');
  const dpr=Math.min(devicePixelRatio||1,1.8), reduce=matchMedia('(prefers-reduced-motion: reduce)');
  const img=new Image(), names=['shell','head','hat','eyeL','eyeR','wordmark'];
- let strips={},ready=false,viewW=0,viewH=0,hit=null,plate=null,steamSprite=null,hitMask=null,faceBlush=null;
+ let strips={},ready=false,viewW=0,viewH=0,hit=null,plate=null,livePlate=null,steamSprite=null,hitMask=null,faceBlush=null;
  function interpolation(x,p){
   if(x<p[0][0])return p[0][1];
   for(let j=1;j<p.length;j++){const [u,v]=p[j];if(x<=u){const [a,b]=p[j-1];return b+(v-b)*(x-a)/(u-a);}}
@@ -103,7 +104,8 @@ export function makeScene(canvas){
    return c;
   };
   const edge=silhouette(radius+Math.ceil(unit),()=> '#b5afa2');
-  const cream=silhouette(radius,g=>{const col=g.createLinearGradient(0,pad,0,h+pad);col.addColorStop(0,'#ffffff');col.addColorStop(.58,'#ffffff');col.addColorStop(1,'#f2f0ea');return col;});
+  const fillCream=g=>{const col=g.createLinearGradient(0,pad,0,h+pad);col.addColorStop(0,'#ffffff');col.addColorStop(.58,'#ffffff');col.addColorStop(1,'#f2f0ea');return col;};
+  const cream=silhouette(radius,fillCream);
   // Hit test the exact opaque die-cut silhouette, including the hat, face and
   // wordmark. The shadow and the detached soybeans are not interactive targets.
   hitMask={data:cream.getContext('2d').getImageData(0,0,pw,ph).data,w:pw,h:ph,pad,artW:w,artH:h};
@@ -144,6 +146,13 @@ export function makeScene(canvas){
   pg.drawImage(edge,0,3*unit);pg.shadowColor='transparent';pg.shadowBlur=0;
   pg.drawImage(edge,0,0);pg.drawImage(cream,0,0);
   plate.pad=pad;plate.logicalScale=1/unit;
+  // Slightly extend the stationary matte only in the camera view to cover
+  // subpixel registration errors and the printed edge during cap motion.
+  livePlate=fullCanvas(pw,ph);const lg=livePlate.getContext('2d');
+  const liveRadius=Math.round(12*unit);
+  lg.drawImage(silhouette(liveRadius+Math.ceil(unit),()=> '#b5afa2'),0,0);
+  lg.drawImage(silhouette(liveRadius,fillCream),0,0);
+  livePlate.pad=pad;livePlate.logicalScale=1/unit;
   const paths=Object.fromEntries(names.map(name=>[name,{face:s.createImageData(w,h),rim:s.createImageData(w,h)}]));
   // The approved colored artwork provides the exact color and contours.
   // Remove only its white background; preserve black and gold pixels.
@@ -233,16 +242,16 @@ export function makeScene(canvas){
    ctx.drawImage(steamSprite,-width/2,-width*.41,width,width*.82);ctx.restore();
   }
  }
- function draw({w,h,x,y,scale,ang,t,visible,live,yaw=0,pitch=0,opacity=1,dt=16.7,smileAge=Infinity,tapAge=Infinity,angerAge=Infinity}){
+ function draw({w,h,x,y,scale,aspect=1,shear=0,ang,t,visible,live,yaw=0,pitch=0,opacity=1,dt=16.7,smileAge=Infinity,tapAge=Infinity,angerAge=Infinity}){
   if(w!==viewW||h!==viewH){viewW=w;viewH=h;canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   if(!ready||!visible){hit=null;if(canvas.dataset.smile!=='off')canvas.dataset.smile='off';return;}
   const still=reduce.matches,p=still?1:smooth(0,.92,t),sway=still||live?0:Math.sin(t*1.60)*.019*p;
   const over=still?0:smooth(.24,.56,t)*(1-smooth(.56,1.18,t));
   const grow=live?1:.76+.24*p+.048*over;
-  const fw=scale*1.65*grow,fh=fw*356/252,lift=still||live?0:(1-p)*scale*.35+Math.sin(t*1.84)*scale*.030*p;
+  const fw=scale*1.65*grow,fh=fw*356/252*(live?aspect:1),lift=still||live?0:(1-p)*scale*.35+Math.sin(t*1.84)*scale*.030*p;
   const atY=(live?y:Math.max(y,fh*.5+10))+lift;
-  hit=opacity>.4?{x,y:atY,roll:ang+sway,yaw,pitch,fw,fh}:null;
+  hit=opacity>.4?{x,y:atY,roll:ang+sway,yaw,pitch,fw,fh,shear:live?shear:0}:null;
   const angry=Number.isFinite(angerAge)&&angerAge>=0&&angerAge<2.5;
   const grin=angry?0:smileEnvelope(smileAge);
   const smileState=grin>.015?'on':'off';if(canvas.dataset.smile!==smileState)canvas.dataset.smile=smileState;
@@ -250,6 +259,7 @@ export function makeScene(canvas){
   const particles=projectBeans(still?1.85:t,fw,fh,x,atY,ang+sway,yaw,pitch,live).map(p=>({...p,alpha:p.alpha*opacity}));
   beanField.draw(ctx,w,h,particles,false);
   ctx.save();ctx.globalAlpha=opacity;ctx.translate(x,atY);ctx.rotate(ang+sway);
+  if(live)ctx.transform(1,0,shear,1,0,0);
   const cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
   ctx.transform(cy,sp*Math.sin(yaw),0,cp,0,0);
   ctx.scale(fw/252,fh/356);ctx.translate(-126,-178);
@@ -271,7 +281,8 @@ export function makeScene(canvas){
    if(front)ctx.drawImage(v.face,0,0,252,356);ctx.restore();
   }
   steam(angerAge,still);
-  if(plate)ctx.drawImage(plate,-plate.pad*plate.logicalScale,-plate.pad*plate.logicalScale,plate.width*plate.logicalScale,plate.height*plate.logicalScale);
+  const backing=live?livePlate:plate;
+  if(backing)ctx.drawImage(backing,-backing.pad*backing.logicalScale,-backing.pad*backing.logicalScale,backing.width*backing.logicalScale,backing.height*backing.logicalScale);
   // Keep the cream backing exactly on the tracked print, so the gentle bounce
   // of the golden foreground cannot reveal or duplicate the original logo.
   const jump=still?0:-6.2*pulse(0,.15,.19,.36,tapAge)+1.8*pulse(.29,.40,.44,.58,tapAge)-.65*pulse(.50,.57,.61,.70,tapAge);

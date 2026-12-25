@@ -1,9 +1,10 @@
-// The detector fits the connected hat/head, while the complete artwork includes
-// the wordmark below. Use the calibrated center of the entire printed logo,
-// not a screen-fixed offset or a floating point above the cup.
+// The original source coordinates are calibrated in target pixels.
+ // Track horizontal and vertical scaling separately, including affine shear.
 export function placeCupLogo(pose,w,h) {
-  const scale=Math.min(pose.w*(640/433/1.65),(w-10)/1.65,(h-24)/(1.65*356/252));
-  const a=pose.ang||0,c=Math.cos(a),s=Math.sin(a);
-  const dx=pose.w*(-.5/433),dy=pose.h*(81.5/555);
-  return {x:pose.x+c*dx-s*dy,y:pose.y+s*dx+c*dy,scale,needsRoom:false};
+ const refW=pose.w*640/433,refH=pose.h*904/555;
+ const fit=Math.min(1,(w-10)/refW,(h-24)/refH);
+ const scale=refW*fit/1.65,aspect=refH/refW/(356/252);
+ const a=pose.ang||0,c=Math.cos(a),s=Math.sin(a),shear=pose.shear||0;
+ const dy=pose.h*(81.5/555),dx=pose.w*(-.5/433)+shear*dy;
+ return {x:pose.x+c*dx-s*dy,y:pose.y+s*dx+c*dy,scale,aspect,shear,needsRoom:false};
 }

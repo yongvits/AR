@@ -15,12 +15,13 @@ export function components(mask,w,h){
   if(b>55)out.push({x0,x1,y0,y1,n:b,w:x1-x0+1,h:y1-y0+1,x:(x0+x1+1)/2,y:(y0+y1+1)/2});
  }return out.sort((a,b)=>b.n-a.n);
 }
-function grid(m,w,h,x,y,sx,sy,ang){
+function grid(m,w,h,x,y,sx,sy,ang,shear=0){
  const c=Math.cos(ang),s=Math.sin(ang),out=new Float32Array(gw*gh);
  for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){let sum=0;
    for(const a of [.24,.76])for(const b of [.24,.76]){
     const u=((i+a)/gw*1.4-.7)*sx,v=((j+b)/gh*1.55-.65)*sy;
-    const xx=Math.floor(x+c*u-s*v),yy=Math.floor(y+s*u+c*v);
+    const z=u+shear*v;
+    const xx=Math.floor(x+c*z-s*v),yy=Math.floor(y+s*z+c*v);
     if(xx>=0&&xx<w&&yy>=0&&yy<h)sum+=m[yy*w+xx];
    }
    out[j*gw+i]=sum*.25;
@@ -46,5 +47,39 @@ export function detect(data,w,h,template){
     const score=agree/tot, type=letter/letterTot;
     if(score>.67&&type>.30&&holes/holeTot>.67&&(!best||score>best.score))best={x:b.x+sx*shift,y:b.y,w:sx,h:sy,ang,score};
    }}
- }return best;
+ }if(!best)return null;
+ // Refine the accepted silhouette against the complete logo, not just its
+ // bounding box. Independent axes and shear adapt to a turned postcard.
+ const coarse={...best,shear:0};
+ const score=p=>{
+  const a=grid(m,w,h,p.x,p.y,p.w,p.h,p.ang,p.shear);
+  let agree=0,tot=0;
+  for(let i=0;i<a.length;i++){const t=template.pattern[i],q=a[i];agree+=2*Math.min(t,q);tot+=t+q;}
+  return agree/Math.max(1,tot);
+ };
+ const improve=seed=>{
+ let pose={...seed,score:score(seed)};
+ for(const step of [1,1,.5,.5,.25]){
+  const delta={x:coarse.w*.035*step,y:coarse.h*.035*step,w:coarse.w*.065*step,h:coarse.h*.065*step,ang:.075*step,shear:.065*step};
+  for(const k of ['x','y','w','h','ang','shear']){
+   let selected=pose;
+   for(const dir of [-1,1]){
+    const q={...pose,[k]:pose[k]+dir*delta[k]};
+    if(Math.abs(q.shear)>.15||Math.abs(q.ang)>.50||q.w/coarse.w<.83||q.w/coarse.w>1.17||q.h/coarse.h<.83||q.h/coarse.h>1.17)continue;
+    q.score=score(q);
+    if(q.score>selected.score+.001)selected=q;
+   }
+   pose=selected;
+  }
+ }
+ return pose;
+ };
+ let pose=improve(coarse);
+ if(pose.score<.91){
+  for(const shear of [-.10,.10]){
+   const q=improve({...coarse,shear,ang:coarse.ang+shear*.75});
+   if(q.score>pose.score+.002)pose=q;
+  }
+ }
+ return pose;
 }

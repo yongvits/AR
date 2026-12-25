@@ -1,8 +1,9 @@
-import {detect} from './tracker.mjs';
-import {placeCupLogo} from './placement.mjs?v=1.29';
-import {makeScene} from './mascot.mjs?v=1.29';
+import {makeCupSound} from './sound.mjs?v=1.30';
+import {detect} from './tracker.mjs?v=1.30';
+import {placeCupLogo} from './placement.mjs?v=1.30';
+import {makeScene} from './mascot.mjs?v=1.30';
 import {makeCupInteraction} from './interaction.mjs?v=1.23';
-import {makeCupFrameSource} from './frame-source.mjs?v=1.25';
+import {makeCupFrameSource} from './frame-source.mjs?v=1.30';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
 const template=await fetch('./target.json?v=1.29').then(r=>{if(!r.ok)throw Error('Target');return r.json()}).catch(()=>null);
 const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
@@ -31,8 +32,9 @@ stage.addEventListener('keydown',e=>{
  if(moves[e.key]){e.preventDefault();angles(yaw+moves[e.key][0],pitch+moves[e.key][1]);}
  else if(e.key==='Home'){e.preventDefault();angles(0,0);}
 });
-let tap=null;const interaction=makeCupInteraction();
-function smile(){interaction.tap(performance.now());}
+let tap=null;const interaction=makeCupInteraction(),sound=makeCupSound(stage);
+let hadLock=false;
+function smile(){sound.unlock();sound.play(interaction.tap(performance.now()));}
 stage.addEventListener('pointerdown',e=>{
  if(e.target.closest('button')||e.button!==0||busy)return;
  if(tap){tap=null;return;}
@@ -51,7 +53,7 @@ stage.addEventListener('pointerup',e=>{
 });
 function say(s,h){if(status.textContent!==s)status.textContent=s;if(hint.textContent!==h)hint.textContent=h}
 function stop(){
- gen++; if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;video.removeAttribute('poster');
+ gen++;hadLock=false; if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;video.removeAttribute('poster');
  camera.disabled=false;busy=false;mode='preview';angles(yaw,pitch);stage.tabIndex=0;stage.setAttribute('aria-label','พรีวิวโลโก้ ลากหรือใช้ปุ่มลูกศรเพื่อหมุน แตะโลโก้หรือกด Enter ให้ยิ้ม');source.reset();interaction.reset();stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้องสแกน';replay.textContent='เล่นแอนิเมชัน';say('พรีวิว · ไม่ใช้กล้อง','ลากเพื่อหมุน · แตะโลโก้ให้ยิ้ม');
 }
 async function open(){
@@ -72,7 +74,7 @@ async function open(){
   if(req===gen&&!timed){stop();say('เปิดกล้องไม่ได้',e.name==='NotAllowedError'?'เปิดใน Safari แล้วอนุญาตกล้องใน Settings ของเว็บไซต์':'ลองปิดแอปที่ใช้กล้อง แล้วเปิดอีกครั้ง');}
  }finally{clearTimeout(timeout);}
 }
-camera.onclick=()=>{if(busy)stop();else open();};replay.onclick=()=>{if(mode!=='preview'||busy)stop();else start=performance.now();};
+camera.onclick=()=>{sound.unlock();if(busy)stop();else open();};replay.onclick=()=>{sound.unlock();sound.play('pop');if(mode!=='preview'||busy)stop();else start=performance.now();};
 window.addEventListener('pagehide',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden&&(stream||busy))stop();});
 let lastDraw=0,pYaw=0,pPitch=0;
 function loop(now){
@@ -80,17 +82,19 @@ function loop(now){
  const w=stage.clientWidth,h=stage.clientHeight;
  const dt=lastDraw?Math.min(90,now-lastDraw):16.7;lastDraw=now;
  const smoothing=1-Math.exp(-dt/55);pYaw+=(yaw-pYaw)*smoothing;pPitch+=(pitch-pPitch)*smoothing;
- let x=w/2,y=h*.49,scale=Math.min(w/2.55,h/2.98),ang=0,visible=true,opacity=1,t=Math.max(0,(now-start)/1000);
+ let x=w/2,y=h*.49,scale=Math.min(w/2.55,h/2.98),ang=0,aspect=1,shear=0,visible=true,opacity=1,t=Math.max(0,(now-start)/1000);
  if(mode==='live'){
   visible=false;
   const pose=source.read(video,w,h,now);pairedCamera.hidden=!pose||pose.opacity<=0;
   let needsRoom=false;
-  if(pose&&pose.opacity>0){visible=true;({x,y,scale,needsRoom}=placeCupLogo(pose,w,h));ang=pose.ang;opacity=pose.opacity;t=pose.t;}
+  if(pose&&pose.opacity>0){visible=true;({x,y,scale,aspect,shear,needsRoom}=placeCupLogo(pose,w,h));ang=pose.ang;opacity=pose.opacity;t=pose.t;}
   stage.classList.toggle('lock',!!pose?.locked);
+  if(pose?.locked&&!hadLock)sound.play('pop');
+  hadLock=!!pose?.locked;
   if(pose?.locked)say('จับโลโก้แล้ว','แตะโลโก้ให้ยิ้ม');
   else if(now-cameraStart>5400)say('กำลังหาโลโก้','หันโลโก้ตรง ๆ และหลบแสงสะท้อน');
  }
- rig.draw({w,h,x,y,scale,ang,t,visible,opacity,dt,...interaction.sample(now),live:mode==='live',yaw:mode==='preview'?pYaw:0,pitch:mode==='preview'?pPitch:0});
+ rig.draw({w,h,x,y,scale,aspect,shear,ang,t,visible,opacity,dt,...interaction.sample(now),live:mode==='live',yaw:mode==='preview'?pYaw:0,pitch:mode==='preview'?pPitch:0});
 }
 requestAnimationFrame(loop);
 document.querySelector('#sample').onclick=async()=>{
