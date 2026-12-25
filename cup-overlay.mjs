@@ -1,10 +1,10 @@
 import {makeCupFrameSource} from './soy-cup-ar/frame-source.mjs?v=1.25';
-import {placeCupLogo} from './soy-cup-ar/placement.mjs?v=1.21';
-import {makeScene} from './soy-cup-ar/mascot.mjs?v=1.28';
+import {placeCupLogo} from './soy-cup-ar/placement.mjs?v=1.29';
+import {makeScene} from './soy-cup-ar/mascot.mjs?v=1.29';
 import {makeCupInteraction} from './soy-cup-ar/interaction.mjs?v=1.23';
 
 export async function createCupOverlay(host){
- const template=await fetch(new URL('./soy-cup-ar/target.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('Cup target unavailable');return r.json()});
+ const template=await fetch(new URL('./soy-cup-ar/target.json?v=1.29',import.meta.url)).then(r=>{if(!r.ok)throw Error('Cup target unavailable');return r.json()});
  const canvas=document.createElement('canvas'),cameraCanvas=document.createElement('canvas');
  Object.assign(cameraCanvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'1'});cameraCanvas.hidden=true;host.append(cameraCanvas);
  const rig=makeScene(canvas),source=makeCupFrameSource(template,cameraCanvas);

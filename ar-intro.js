@@ -6,7 +6,7 @@
   const images = [
     ['./target.png', 'เพลงพราย'],
     ['./mama-target.png', 'MAMA Spicy'],
-    ['./soy-cup-ar/target.webp', 'แก้วน้ำเต้าหู้']
+    ['./soy-cup-ar/target.webp?v=1.29', 'แก้วน้ำเต้าหู้']
   ];
   function prefetch(src) {
     const img = new Image();

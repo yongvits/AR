@@ -46,17 +46,17 @@ export function makeScene(canvas){
   for(let j=1;j<p.length;j++){const [u,v]=p[j];if(x<=u){const [a,b]=p[j-1];return b+(v-b)*(x-a)/(u-a);}}
   return p.at(-1)[1];
  }
- const hatLine=[[0,153],[45,152],[63,157],[92,158],[126,154],[150,147],[172,136],[189,125],[252,122]];
+ const hatLine=[[0,144],[65,144],[90,151],[130,151],[160,143],[181,130],[252,124]];
  // Classify whole connected ink shapes instead of cutting through letters or the chin.
  function regions(alpha,w,h){
-  const ids=new Uint8Array(w*h),queue=new Int32Array(w*h);
+  const ids=new Uint8Array(w*h),queue=new Int32Array(w*h),beanSeed=Math.floor(h*93/356)*w+Math.floor(w*110/252);
   for(let i=0;i<alpha.length;i++){
    if(ids[i]||alpha[i]<.30)continue;
-   let count=1,top=h,left=w,right=0;
+   let count=1,top=h,left=w,right=0,bean=false;
    ids[i]=255;queue[0]=i;
    for(let n=0;n<count;n++){
     const j=queue[n],x=j%w,y=(j/w)|0;
-    top=Math.min(top,y);left=Math.min(left,x);right=Math.max(right,x);
+    top=Math.min(top,y);left=Math.min(left,x);right=Math.max(right,x);if(j===beanSeed)bean=true;
     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
      const k=j+dy*w+dx;
      if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h||ids[k]||alpha[k]<.30)continue;
@@ -64,25 +64,25 @@ export function makeScene(canvas){
     }
    }
    const y=top*356/h,x=(left+right)*126/w;
-   const region=count<8?255:y<150?1:y>=235?4:y>=200?(x<146?2:3):1;
+   const region=count<8?255:bean?5:y<150?1:y>=225?4:y>=180?(x<143?2:3):1;
    for(let n=0;n<count;n++)ids[queue[n]]=region;
   }
   return ids;
  }
  // Match the current printed brand colors. Keep the tracking bitmap unchanged.
- const gold=[238,193,58],goldRim=[174,130,29];
+ const gold=[211,166,49],goldRim=[156,116,25];
  const ink=[31,31,30],inkRim=[13,14,14];
  function fullCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
  img.onload=()=>{
   const w=img.naturalWidth,h=img.naturalHeight,src=fullCanvas(w,h),s=src.getContext('2d',{willReadFrequently:true});
   s.drawImage(img,0,0);
   const rgba=s.getImageData(0,0,w,h).data,alpha=new Float32Array(w*h);
-  for(let i=0;i<alpha.length;i++)alpha[i]=Math.min(1,Math.max(0,(225-rgba[i*4+2])/220));
+  for(let i=0;i<alpha.length;i++)alpha[i]=Math.min(1,Math.max(0,(245-Math.min(rgba[i*4],rgba[i*4+1],rgba[i*4+2]))/150));
   const ids=regions(alpha,w,h);
   // Solid die-cut backing fills the face, hat ring and letter counters so the
   // printed mark underneath is never visible through the animated eyes/text.
   // It follows the outline of the real logo, with a small cream border.
-  const pad=26,radius=12,pw=w+pad*2,ph=h+pad*2;
+  const unit=w/252,pad=Math.round(26*unit),radius=Math.round(8*unit),pw=w+pad*2,ph=h+pad*2;
   const left=new Int16Array(h),right=new Int16Array(h);
   for(let y=0;y<h;y++){
    left[y]=w;right[y]=-1;
@@ -102,8 +102,8 @@ export function makeScene(canvas){
    }
    return c;
   };
-  const edge=silhouette(radius+1,()=> '#b5afa2');
-  const cream=silhouette(radius,g=>{const col=g.createLinearGradient(0,pad,0,h+pad);col.addColorStop(0,'#fffef9');col.addColorStop(.58,'#fffdf6');col.addColorStop(1,'#ede8db');return col;});
+  const edge=silhouette(radius+Math.ceil(unit),()=> '#b5afa2');
+  const cream=silhouette(radius,g=>{const col=g.createLinearGradient(0,pad,0,h+pad);col.addColorStop(0,'#ffffff');col.addColorStop(.58,'#ffffff');col.addColorStop(1,'#f2f0ea');return col;});
   // Hit test the exact opaque die-cut silhouette, including the hat, face and
   // wordmark. The shadow and the detached soybeans are not interactive targets.
   hitMask={data:cream.getContext('2d').getImageData(0,0,pw,ph).data,w:pw,h:ph,pad,artW:w,artH:h};
@@ -111,8 +111,8 @@ export function makeScene(canvas){
   // enclosed eye gaps row by row so replaced expressions never reveal cream
   // spots. The blush is drawn behind the gold hair, preserving its exact edge.
   const faceArea=new Uint8Array(w*h),q=new Int32Array(w*h);
-  const xMin=Math.floor(w*94/252),xMax=Math.ceil(w*201/252),yMin=Math.floor(h*173/356),yMax=Math.ceil(h*264/356);
-  const sx=Math.floor(w*145/252),sy=Math.floor(h*230/356),seed=sy*w+sx;
+  const xMin=Math.floor(w*100/252),xMax=Math.ceil(w*182/252),yMin=Math.floor(h*164/356),yMax=Math.ceil(h*245/356);
+  const sx=Math.floor(w*145/252),sy=Math.floor(h*225/356),seed=sy*w+sx;
   let count=1;q[0]=seed;faceArea[seed]=1;
   for(let i=0;i<count;i++){
    const k=q[i],x=k%w,y=(k/w)|0;
@@ -132,7 +132,7 @@ export function makeScene(canvas){
    if(max>=min)blush.fillRect(min-1,y,max-min+3,1);
   }
   blush.globalCompositeOperation='source-atop';
-  for(const [cx,cy] of [[119,229],[171,225]]){
+  for(const [cx,cy] of [[120,218],[166,216]]){
    const x=cx*w/252,y=cy*h/356,r=17*w/252;
    const g=blush.createRadialGradient(x,y,1,x,y,r);g.addColorStop(0,'rgba(225,62,77,.82)');g.addColorStop(.55,'rgba(236,91,89,.52)');g.addColorStop(1,'rgba(240,117,106,0)');
    blush.fillStyle=g;blush.fillRect(x-r,y-r,r*2,r*2);
@@ -140,29 +140,21 @@ export function makeScene(canvas){
   blush.globalCompositeOperation='source-over';
   // Cache the shadow and beveled edge at image-load time, not on every camera frame.
   plate=fullCanvas(pw,ph);const pg=plate.getContext('2d');
-  pg.shadowColor='rgba(25,25,23,.30)';pg.shadowBlur=8;pg.shadowOffsetY=4;
-  pg.drawImage(edge,0,3);pg.shadowColor='transparent';pg.shadowBlur=0;
+  pg.shadowColor='rgba(25,25,23,.30)';pg.shadowBlur=8*unit;pg.shadowOffsetY=4*unit;
+  pg.drawImage(edge,0,3*unit);pg.shadowColor='transparent';pg.shadowBlur=0;
   pg.drawImage(edge,0,0);pg.drawImage(cream,0,0);
-  plate.pad=pad;
+  plate.pad=pad;plate.logicalScale=1/unit;
   const paths=Object.fromEntries(names.map(name=>[name,{face:s.createImageData(w,h),rim:s.createImageData(w,h)}]));
-  // A color-only stencil follows the white printed ring. Use the exact
-  // original alpha for every edge; the stencil never changes geometry/target.
-  const beanMask=fullCanvas(w,h),bm=beanMask.getContext('2d');
-  bm.scale(w/252,h/356);bm.fillStyle='#fff';
-  bm.fill(new Path2D('M139 22 Q121 20 108 34 C118 45 120 56 110 66 C95 80 78 82 65 64 C46 73 29 76 30 97 C30 127 54 144 94 145 C139 151 185 123 193 88 C204 55 179 29 164 25 Q151 18 139 22Z'));
-  const beanColor= bm.getImageData(0,0,w,h).data;
-  // The small Thai lettering is black, while the large OON OON remains gold.
-  // Mask only the wordmark layer, not the silhouette or printed target.
-  const thaiMask=fullCanvas(w,h),tm=thaiMask.getContext('2d');
-  tm.scale(w/252,h/356);tm.fillStyle='#fff';
-  tm.fill(new Path2D('M97 277 L110 271 L130 269 L145 268 L161 263 L186 259 L193 273 L190 283 L179 286 L171 292 L163 300 L151 300 L133 304 L111 302 L98 302 Z'));
-  const thaiColor=tm.getImageData(0,0,w,h).data;
+  // The approved colored artwork provides the exact color and contours.
+  // Remove only its white background; preserve black and gold pixels.
   const fill=(layer,i,a,brightness,colorWeight=0)=>{
    if(a===0)return;
    const f=layer.face.data,r=layer.rim.data;
+   const opacity=Math.max(.01,a/255);
    for(let k=0;k<3;k++){
-    f[i+k]=ink[k]+(gold[k]-ink[k])*colorWeight+brightness*(.52+.38*colorWeight);
-    r[i+k]=inkRim[k]+(goldRim[k]-inkRim[k])*colorWeight;
+    const v=rgba[i+k];
+    f[i+k]=opacity>.995?v:Math.max(0,Math.min(255,(v-255*(1-opacity))/opacity));
+    r[i+k]=Math.round(f[i+k]*.65);
    }
    f[i+3]=r[i+3]=a;
   };
@@ -180,15 +172,15 @@ export function makeScene(canvas){
     const v=ids[ny*w+nx];if(v){id=v;best=d2;}
    }
    if(!id||id===255)continue;
-   if(id!==1){fill(paths[id===2?'eyeL':id===3?'eyeR':'wordmark'],i*4,a,shine,id===4?1-thaiColor[i*4+3]/255:0);continue;}
-   const bean=beanColor[i*4+3]/255;
+   if(id!==1&&id!==5){fill(paths[id===2?'eyeL':id===3?'eyeR':'wordmark'],i*4,a,shine);continue;}
+   const bean=id===5?1:0;
    fill(paths.shell,i*4,a,shine,bean);
    // Same original ink on both sides of the hidden seam. There is no sidewall
    // on that internal cut, only on the complete original silhouette.
    const seam=interpolation(px,hatLine);
    const taper=smooth(42,68,px)*(1-smooth(175,193,px));
-   if(py>=seam-(1+7*taper))fill(paths.head,i*4,a,shine);
-   if(py<seam)fill(paths.hat,i*4,a,shine,bean);
+   if(id===1&&py>=seam-(1+7*taper))fill(paths.head,i*4,a,shine);
+   if(id===5||py<seam)fill(paths.hat,i*4,a,shine,bean);
 
   }
   for(const name of names){
@@ -205,19 +197,19 @@ export function makeScene(canvas){
    };
    return {face:raster(faceColor),rim:raster(rimColor)};
   };
-  for(const [name,x,y] of [['happyL',126,218],['happyR',169,212]]){
+  for(const [name,x,y] of [['happyL',127,204],['happyR',163,202]]){
    const path=new Path2D();path.moveTo(x-7,y+2);path.quadraticCurveTo(x,y-7,x+7,y+2);
    strips[name]=pathSprite(path,`rgb(${ink.join(',')})`,`rgb(${inkRim.join(',')})`,3.3);
   }
-  strips.mouth=pathSprite(new Path2D('M122 227 Q146 235 170 225 C166 253 132 257 122 227Z'),`rgb(${ink.join(',')})`,`rgb(${inkRim.join(',')})`);
+  strips.mouth=pathSprite(new Path2D('M122 215 Q145 222 166 213 C161 239 129 239 122 215Z'),`rgb(${ink.join(',')})`,`rgb(${inkRim.join(',')})`);
   // Original small gold shapes, not emoji overlays; all expressions retain relief.
-  for(const [name,x,y,side] of [['angryL',126,218,1],['angryR',169,212,-1]]){
+  for(const [name,x,y,side] of [['angryL',127,204,1],['angryR',163,202,-1]]){
    const path=new Path2D();
    path.moveTo(x-8,y-10-4*side);path.lineTo(x+8,y-10+4*side);
    path.moveTo(x-7,y-1-2*side);path.quadraticCurveTo(x,y+3,x+7,y-1+2*side);
    strips[name]=pathSprite(path,`rgb(${ink.join(',')})`,`rgb(${inkRim.join(',')})`,4.2);
   }
-  strips.angryMouth=pathSprite(new Path2D('M130 237 Q146 222 162 237'),`rgb(${ink.join(',')})`,`rgb(${inkRim.join(',')})`,4.8);
+  strips.angryMouth=pathSprite(new Path2D('M128 223 Q145 211 159 223'),`rgb(${ink.join(',')})`,`rgb(${inkRim.join(',')})`,4.8);
   // Bake one soft, shaded steam cloud; reuse it for each rising puff.
   steamSprite=fullCanvas(128,104);const sg=steamSprite.getContext('2d');
   for(const [cx,cy,r] of [[40,61,34],[65,39,36],[91,60,31],[62,73,29]]){
@@ -227,7 +219,7 @@ export function makeScene(canvas){
   }
   ready=true;
  };
- img.src=new URL('./target.webp',import.meta.url).href;
+ img.src=new URL('./mascot-art.webp?v=1.29',import.meta.url).href;
  const beanField=makeBeanField();
  function steam(age,still){
   if(!steamSprite||!Number.isFinite(age)||age<0||age>=2.8)return;
@@ -279,7 +271,7 @@ export function makeScene(canvas){
    if(front)ctx.drawImage(v.face,0,0,252,356);ctx.restore();
   }
   steam(angerAge,still);
-  if(plate)ctx.drawImage(plate,-plate.pad,-plate.pad,plate.width,plate.height);
+  if(plate)ctx.drawImage(plate,-plate.pad*plate.logicalScale,-plate.pad*plate.logicalScale,plate.width*plate.logicalScale,plate.height*plate.logicalScale);
   // Keep the cream backing exactly on the tracked print, so the gentle bounce
   // of the golden foreground cannot reveal or duplicate the original logo.
   const jump=still?0:-6.2*pulse(0,.15,.19,.36,tapAge)+1.8*pulse(.29,.40,.44,.58,tapAge)-.65*pulse(.50,.57,.61,.70,tapAge);
@@ -289,26 +281,26 @@ export function makeScene(canvas){
   if(angry&&faceBlush){ctx.save();ctx.globalAlpha*=still?1:smooth(0,.17,angerAge)*(1-smooth(2.1,2.46,angerAge));ctx.drawImage(faceBlush,0,0,252,356);ctx.restore();}
   layer('head');
   const play=logoPlayMotion(t,angry?Infinity:smileAge,still);
-  layer('hat',{x:112,y:145,dy:play.capY,rot:play.capRoll,size:play.capSize,depth:1,cap:true});
+  layer('hat',{x:126,y:145,dy:play.capY,rot:play.capRoll,size:play.capSize,depth:1,cap:true});
   const blink=play.blink, eye=1-.88*blink;
   if(!angry&&grin<.995){
    const sy=eye*(1-.8*grin),opacityScale=1-grin,thickness=blink<.34?2:0;
-   layer('eyeL',{x:126,y:218,sy,thickness,depth:4,opacityScale});
-   layer('eyeR',{x:169,y:212,sy,thickness,depth:4,opacityScale});
+   layer('eyeL',{x:127,y:204,sy,thickness,depth:4,opacityScale});
+   layer('eyeR',{x:163,y:202,sy,thickness,depth:4,opacityScale});
   }
   if(!angry&&grin>.002){
    const depth=4.6+.8*grin,opacityScale=grin;
-   layer('happyL',{x:126,y:218,depth,thickness:2.4,opacityScale});
-   layer('happyR',{x:169,y:212,depth,thickness:2.4,opacityScale});
-   layer('mouth',{x:146,y:231,depth,thickness:2.7,opacityScale,size:still?1:.72+.28*grin});
+   layer('happyL',{x:127,y:204,depth,thickness:2.4,opacityScale});
+   layer('happyR',{x:163,y:202,depth,thickness:2.4,opacityScale});
+   layer('mouth',{x:145,y:220,depth,thickness:2.7,opacityScale,size:still?1:.72+.28*grin});
   }
   if(angry){
    const pop=still?1:.90+.10*smooth(0,.16,angerAge);
-   layer('angryL',{x:126,y:218,depth:4.2,thickness:2.4,size:pop});
-   layer('angryR',{x:169,y:212,depth:4.2,thickness:2.4,size:pop});
-   layer('angryMouth',{x:146,y:232,depth:5.3,thickness:2.7,size:pop});
+   layer('angryL',{x:127,y:204,depth:4.2,thickness:2.4,size:pop});
+   layer('angryR',{x:163,y:202,depth:4.2,thickness:2.4,size:pop});
+   layer('angryMouth',{x:145,y:220,depth:5.3,thickness:2.7,size:pop});
   }
-  layer('wordmark',{x:126,y:299,dy:play.wordY,rot:play.wordRoll,size:play.wordSize,depth:3.1+.9*over,thickness:3.7});
+  layer('wordmark',{x:126,y:277,dy:play.wordY,rot:play.wordRoll,size:play.wordSize,depth:3.1+.9*over,thickness:3.7});
   ctx.restore();
   ctx.restore();
   beanField.draw(ctx,w,h,particles,true);

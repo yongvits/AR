@@ -1,18 +1,18 @@
 import {detect} from './tracker.mjs';
-import {placeCupLogo} from './placement.mjs?v=1.21';
-import {makeScene} from './mascot.mjs?v=1.28';
+import {placeCupLogo} from './placement.mjs?v=1.29';
+import {makeScene} from './mascot.mjs?v=1.29';
 import {makeCupInteraction} from './interaction.mjs?v=1.23';
 import {makeCupFrameSource} from './frame-source.mjs?v=1.25';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
-const template=await fetch('./target.json').then(r=>{if(!r.ok)throw Error('Target');return r.json()}).catch(()=>null);
+const template=await fetch('./target.json?v=1.29').then(r=>{if(!r.ok)throw Error('Target');return r.json()}).catch(()=>null);
 const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
 let stream=null, mode='preview', busy=false, gen=0,last=0, start=performance.now(), cameraStart=0;
 const pairedCamera=document.createElement('canvas');Object.assign(pairedCamera.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none'});pairedCamera.hidden=true;stage.insertBefore(pairedCamera,art);const source=makeCupFrameSource(template,pairedCamera);
-const guide=new Image();guide.src='./target.webp';
+const guide=new Image();guide.src='./target.webp?v=1.29';
 let rig;
 try{rig=makeScene(art)}catch{
   art.style.display='none';
-  const img=new Image();img.src='./target.webp';img.alt='';img.style.cssText='position:absolute;top:0;left:0;pointer-events:none;transform-origin:center;';stage.append(img);
+  const img=new Image();img.src='./mascot-art.webp?v=1.29';img.alt='';img.style.cssText='position:absolute;top:0;left:0;pointer-events:none;transform-origin:center;';stage.append(img);
   rig={draw({x,y,scale,ang,t,visible,opacity=1}){img.hidden=!visible;if(!visible)return;const f=Math.min(t/.75,1),s=1-Math.pow(1-f,3)*Math.cos(f*7);img.style.opacity=opacity;img.style.width=scale*2.05+'px';img.style.transform='translate('+x+'px,'+(y+(1-f)*scale*.65)+'px) translate(-50%,-50%) rotate('+(ang+Math.sin(t*8)*.035)+'rad) scale('+s+')';}};
 }
 const resetView=document.querySelector('#reset-view');
