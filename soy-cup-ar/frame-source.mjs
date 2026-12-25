@@ -1,4 +1,4 @@
-import {makeCupFrameTracker} from './flow-tracker.mjs?v=1.31';
+import {makeCupFrameTracker} from './flow-tracker.mjs?v=1.32';
 // A single camera snapshot feeds both the visible background and the pose
 // calculation. Cup tracking does not wait for another target's worker.
 export function makeCupFrameSource(template,cameraCanvas){

@@ -1,4 +1,4 @@
-import {detect,refineTracked} from './tracker.mjs?v=1.31';
+import {detect,refineTracked} from './tracker.mjs?v=1.32';
 import {matrix,project,inverse,decompose,flowMatrix,sane} from './projective.mjs?v=1.31';
 import {smooth} from './motion.mjs?v=1.21';
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -98,18 +98,18 @@ export function makeCupFrameTracker(template){
    lastColor=now;
    const prior=pose&&now-lastVerified<750?refineTracked(data,w,h,template,pose):null;
    let c=prior;
-   if(!prior||prior.score<.79||(prior.coverage>.91&&now-lastCoarse>450)){
+   if((!prior||prior.score<.79||(prior.coverage>.91&&now-lastCoarse>450)) && now-lastCoarse>=180){
     lastCoarse=now;const fresh=detect(data,w,h,template);
     if(fresh&&(!prior||(fresh.score>prior.score+.009&&fresh.coverage>.90)))c=fresh;
    }
    if(valid(c)){
     if(!pose){
-     if(candidate&&now-candidate.at<360&&distance(c,candidate.pose)<Math.max(12,c.w*.34))setPose(c,g,w,h,now);
+     if(candidate&&now-candidate.at<1600&&distance(c,candidate.pose)<Math.max(12,c.w*.34))setPose(c,g,w,h,now);
      else candidate={pose:c,at:now};
     }else if(!flowed){
      // Color-only fallback must agree with the last good anchor (or twice
      // confirm a substantially different position).
-     if(distance(c,pose)<Math.max(18,c.w*.55) || (candidate&&now-candidate.at<360&&distance(c,candidate.pose)<Math.max(12,c.w*.34))){
+     if(distance(c,pose)<Math.max(18,c.w*.55) || (candidate&&now-candidate.at<1600&&distance(c,candidate.pose)<Math.max(12,c.w*.34))){
       const old=pose;pose={...c};
       vx=clamp(pose.x-old.x,-8,8);vy=clamp(pose.y-old.y,-8,8);points=pickPoints(g,w,h,pose);lastSeen=lastVerified=now;candidate=null;quality=0;
      }else candidate={pose:c,at:now};
@@ -118,7 +118,7 @@ export function makeCupFrameTracker(template){
      for(const k of ['x','y'])pose[k]+=(c[k]-pose[k])*mix;
      for(const k of ['w','h','shear','px','py'])pose[k]+=(c[k]-pose[k])*(c.score>.80?.76:mix);
      if(Math.abs(c.ang-pose.ang)>.028)pose.ang+=(c.ang-pose.ang)*(c.score>.80?.54:.12);
-     lastVerified=now;
+     pose.maskMode=c.maskMode||0;lastVerified=now;
     }
    }
   }

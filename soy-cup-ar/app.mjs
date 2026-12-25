@@ -1,9 +1,9 @@
 import {makeCupSound} from './sound.mjs?v=1.30';
-import {detect} from './tracker.mjs?v=1.31';
+import {detect} from './tracker.mjs?v=1.32';
 import {placeCupLogo} from './placement.mjs?v=1.31';
 import {makeScene} from './mascot.mjs?v=1.31';
 import {makeCupInteraction} from './interaction.mjs?v=1.23';
-import {makeCupFrameSource} from './frame-source.mjs?v=1.31';
+import {makeCupFrameSource} from './frame-source.mjs?v=1.32';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
 const template=await fetch('./target.json?v=1.29').then(r=>{if(!r.ok)throw Error('Target');return r.json()}).catch(()=>null);
 const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
