@@ -67,3 +67,7 @@ Requests up to 60 camera frames per second non-mandatorily. The recorder chooses
 ## v2.3.2 — responsive landing
 
 The Butter Club landing uses the full available dynamic viewport and safe-area insets. Phone portrait grows each section with the screen; tablet landscape uses a two-column layout with the brand panel beside the scan/world controls. Compact screens scroll naturally without trapping or clipping actions. Camera, recorder and tracking are unchanged from v2.3.1. The native World AR models retain the stable independent body/head rig; their automatic animation now lasts 40 seconds per loop with separate neck, torso, legs and held pastry/hands motion. Captions remain full size for 6–10 seconds per beat, with no brief idle flashes, and counter-transform against body sway to stay readable while framing photos or video.
+
+## v2.3.3 — original brand wordmark
+
+The header uses a transparent vector trace of the supplied original upright bold The Butter Club® wordmark, retaining its letter silhouettes, registered symbol and dark ink. Responsive layout, 40-second native animations and capture functions remain unchanged.
