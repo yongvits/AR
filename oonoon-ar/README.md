@@ -13,3 +13,7 @@
 ## v1.4 — viewport-filling responsive menu
 
 The English white/yellow landing scales to the available dynamic viewport and safe-area insets. Portrait phones and tablets distribute sections vertically; wide devices use a two-column brand-and-controls layout. All camera, capture, tracking, interaction and native USDZ/GLB files remain unchanged from v1.3.
+
+## v1.5 — OONOON headline hero
+
+Removed the upper Mushroom Studio masthead and let the OONOON brand hero fill that space. The headline now reads “น้ำเต้าหู้ OONOON”; the release pill is integrated in the hero. Footer credit, responsive layouts, tracking, recorder and World AR remain unchanged.
