@@ -50,28 +50,28 @@ stage.addEventListener('pointerup',e=>{
  const r=stage.getBoundingClientRect();
  if(rig.hitLogo?.(e.clientX-r.left-stage.clientLeft,e.clientY-r.top-stage.clientTop))smile();
 });
-function say(s,h){if(status.textContent!==s)status.textContent=s;if(hint.textContent!==h)hint.textContent=h;const note=document.querySelector('#camera-message');if(note)note.textContent=stage.hidden&&/ไม่ได้|ไม่สำเร็จ|ไม่พร้อม/.test(s)?s+' · '+h:'';}
+function say(s,h){if(status.textContent!==s)status.textContent=s;if(hint.textContent!==h)hint.textContent=h;const note=document.querySelector('#camera-message');if(note)note.textContent=stage.hidden&&/unavailable|not ready|stopped/i.test(s)?s+' · '+h:'';}
 function stop(){
  capture.disable();document.querySelector("#back-live").hidden=true;document.querySelector("#credit-live").hidden=true;stage.hidden=true;stage.classList.remove("preview-full");document.querySelector("#welcome").hidden=false;
  gen++;hadLock=false; if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;video.removeAttribute('poster');
- camera.disabled=false;busy=false;mode='preview';angles(yaw,pitch);stage.tabIndex=0;stage.setAttribute('aria-label','พรีวิวโลโก้ ลากหรือใช้ปุ่มลูกศรเพื่อหมุน แตะโลโก้หรือกด Enter ให้ยิ้ม');source.reset();interaction.reset();stage.classList.remove('live','lock');start=performance.now();camera.textContent='เปิดกล้อง / Start AR';replay.textContent='ดู Animation (ไม่ใช้กล้อง)';say('พรีวิว · ไม่ใช้กล้อง','ลากเพื่อหมุน · แตะโลโก้ให้ยิ้ม');
+ camera.disabled=false;busy=false;mode='preview';angles(yaw,pitch);stage.tabIndex=0;stage.setAttribute('aria-label','Animation preview. Drag to rotate, tap to smile.');source.reset();interaction.reset();stage.classList.remove('live','lock');start=performance.now();camera.querySelector(".action-label").textContent='Scan Logo / Start AR';replay.querySelector(".action-label").textContent='Animation Preview';say('Animation preview','Drag to rotate · Tap to smile');
 }
 async function open(){
  if(mode!=='preview'){stop();return} if(busy)return;
- if(!template){say('โหลดตัวสแกนไม่สำเร็จ','รีเฟรชหน้านี้แล้วลองใหม่');return;}
- if(!navigator.mediaDevices?.getUserMedia){say('เปิดกล้องไม่ได้','เปิดลิงก์นี้ใน Safari หรือ Chrome');return;}
- const req=++gen;busy=true;camera.textContent='ยกเลิก';say('กำลังเปิดกล้อง','อนุญาตให้เว็บใช้กล้องเมื่อระบบถาม');camera.textContent='กำลังเปิดกล้อง… (แตะยกเลิก)';
+ if(!template){say('Scanner unavailable','Refresh this page and try again.');return;}
+ if(!navigator.mediaDevices?.getUserMedia){say('Camera unavailable','Open this page in Safari or Chrome.');return;}
+ const req=++gen;busy=true;camera.querySelector(".action-label").textContent='Cancel';say('Starting camera','Allow camera access when prompted.');camera.querySelector(".action-label").textContent='Starting camera… (tap to cancel)';
  let timed=false;
- const timeout=setTimeout(()=>{if(req!==gen)return;timed=true;stop();say('กล้องยังไม่พร้อม','ลองเปิดใน Safari และตรวจสิทธิ์กล้อง');},16000);
+ const timeout=setTimeout(()=>{if(req!==gen)return;timed=true;stop();say('Camera not ready','Open in Safari and check camera permissions.');},16000);
  try{
   const src=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:960},height:{ideal:720},frameRate:{ideal:60,max:60}}});
   if(req!==gen){src.getTracks().forEach(t=>t.stop());return;}
   stream=src;video.srcObject=src;await video.play();if(req!==gen)return;
-  busy=false;mode='live';source.reset();interaction.reset();stage.tabIndex=-1;stage.setAttribute('aria-label','ภาพกล้องและโลโก้ AR');stage.hidden=false;document.querySelector('#welcome').hidden=true;stage.classList.remove('preview-full');stage.classList.add('live');capture.enable(true);document.querySelector('#back-live').hidden=false;document.querySelector('#credit-live').hidden=false;camera.textContent='ปิดกล้อง';replay.textContent='กลับพรีวิว';cameraStart=performance.now();
-  say('กำลังหาโลโก้','หันโลโก้เข้ากล้องตรง ๆ');
-  src.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>{if(req===gen){stop();say('กล้องหยุดทำงาน','กดเปิดกล้องเพื่อเริ่มอีกครั้ง');}}));
+  busy=false;mode='live';source.reset();interaction.reset();stage.tabIndex=-1;stage.setAttribute('aria-label','Camera and AR mascot');stage.hidden=false;document.querySelector('#welcome').hidden=true;stage.classList.remove('preview-full');stage.classList.add('live');capture.enable(true);document.querySelector('#back-live').hidden=false;document.querySelector('#credit-live').hidden=false;camera.querySelector(".action-label").textContent='Close camera';replay.querySelector(".action-label").textContent='Animation Preview';cameraStart=performance.now();
+  say('Finding logo','Point your camera at the logo.');
+  src.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>{if(req===gen){stop();say('Camera stopped','Tap Start AR to try again.');}}));
  }catch(e){
-  if(req===gen&&!timed){stop();say('เปิดกล้องไม่ได้',e.name==='NotAllowedError'?'เปิดใน Safari แล้วอนุญาตกล้องใน Settings ของเว็บไซต์':'ลองปิดแอปที่ใช้กล้อง แล้วเปิดอีกครั้ง');}
+  if(req===gen&&!timed){stop();say('Camera unavailable',e.name==='NotAllowedError'?'Allow camera access in Safari website settings.':'Close other apps using the camera and try again.');}
  }finally{clearTimeout(timeout);}
 }
 document.querySelector('#back-live').onclick=stop;
@@ -93,8 +93,8 @@ function loop(now){
   stage.classList.toggle('lock',!!pose?.locked);
   if(pose?.locked&&!hadLock)sound.play('pop');
   hadLock=!!pose?.locked;
-  if(pose?.locked)say('จับโลโก้แล้ว','แตะโลโก้ให้ยิ้ม');
-  else if(now-cameraStart>5400)say('กำลังหาโลโก้','หันโลโก้ตรง ๆ และหลบแสงสะท้อน');
+  if(pose?.locked)say('Logo found','Tap OONOON to smile');
+  else if(now-cameraStart>5400)say('Finding logo','Face the logo directly and avoid glare.');
  }
  rig.draw({w,h,x,y,scale,aspect,shear,projective,ang,t,visible,opacity,dt,...interaction.sample(now),live:mode==='live',yaw:mode==='preview'?pYaw:0,pitch:mode==='preview'?pPitch:0});
  capture.noteFrame(performance.now());
