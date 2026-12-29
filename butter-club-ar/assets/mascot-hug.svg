@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="436 350 532 665" role="img" aria-label="Butter Club mascot holding a croissant">
+<g stroke="#232638" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round">
+<g id="legs">
+<path fill="#799bd8" d="M600 789 Q713 756 808 791 Q844 856 876 959 L824 970 Q786 891 727 868 L718 971 L653 974 Z"/>
+<path d="M702 871 Q730 858 752 866" fill="none" stroke-width="4"/>
+<path fill="#222638" d="M655 966 L715 965 L714 997 Q711 1001 703 1001 L636 1000 Q622 1000 630 990 Z"/>
+<path fill="#222638" d="M823 969 L875 957 Q900 954 915 966 Q925 973 910 978 L850 997 Q839 1001 835 990 Z"/>
+</g>
+<g id="head">
+<path fill="#f0bbc2" d="M622 473 Q634 422 691 423 Q759 426 793 488 L804 548 Q833 542 827 573 Q825 594 796 597 Q778 624 743 637 L662 633 Q615 608 611 562 Z"/>
+<path fill="#ebc969" d="M640 423 Q616 425 599 449 Q580 473 604 479 Q632 484 651 466 Q666 451 663 447 Q651 442 647 462 Q638 486 655 495 Q677 509 700 488 Q712 481 714 473 Q705 471 698 488 Q693 511 712 520 Q733 528 749 512 Q764 502 780 492 Q755 442 709 421 Z" stroke="none"/>
+<path fill="none" d="M645 423 Q617 422 595 446 Q579 466 601 475 Q625 486 658 456 Q677 440 666 454 Q632 484 659 495 Q680 505 706 482 Q724 468 716 484 Q691 506 710 518 Q725 527 748 511"/>
+<path fill="#c64c51" d="M655 410 Q678 368 720 365 Q762 359 792 432 Q806 410 820 420 Q832 428 810 444 Q823 495 808 549 L795 534 Q758 456 655 410 Z"/>
+<g id="eyes" fill="#232638" stroke="none"><ellipse cx="629" cy="526" rx="9" ry="13" transform="rotate(7 629 526)"/><ellipse cx="717" cy="548" rx="8" ry="12" transform="rotate(8 717 548)"/></g>
+<path fill="#eb9fa4" stroke="none" d="M656 547 Q677 546 684 552 Q692 568 675 576 Q650 575 650 559 Z"/>
+<path fill="none" stroke-width="5.5" d="M684 547 Q675 551 660 546 Q642 547 647 565 Q653 578 675 576"/>
+<circle fill="#232638" stroke="none" cx="753" cy="571" r="3"/>
+</g>
+<g id="pastry">
+<path fill="#b86e3e" d="M551 678 Q519 663 490 718 Q455 759 452 793 Q454 821 486 818 L572 797 Z"/>
+<path fill="#b86e3e" d="M846 652 Q894 661 922 718 L953 773 Q964 794 934 795 L864 786 Z"/>
+<path fill="#c88450" d="M594 633 Q543 646 512 676 Q480 718 502 758 Q523 798 576 811 L626 805 L618 651 Z"/>
+<path fill="#c88450" d="M806 608 Q873 627 904 672 Q944 720 911 760 Q894 788 842 798 L785 783 Z"/>
+<path fill="#c88755" d="M578 626 Q641 580 718 579 Q782 573 824 612 Q842 664 816 732 Q790 803 725 828 Q667 838 618 803 Q577 781 570 722 Q561 664 578 626 Z"/>
+<path fill="none" stroke="#f7dcc9" stroke-width="9" d="M610 651 Q584 704 611 747 Q618 758 628 763 M790 620 Q813 660 789 706 M537 676 Q514 694 516 720 M900 697 Q911 709 895 731"/>
+</g>
+<g id="hands" fill="#efbdc3">
+<path d="M575 796 Q578 788 595 801 Q601 779 609 779 Q619 779 614 799 Q627 777 636 783 Q644 788 632 807 Q648 787 657 795 Q667 802 651 819 Q659 813 667 817 Q677 823 658 836 Q642 846 617 842 Q588 840 578 825 Q566 808 575 796 Z"/>
+<path d="M774 791 Q780 779 794 798 Q785 772 796 770 Q804 767 816 790 Q806 771 816 767 Q827 766 838 790 Q832 770 840 775 Q850 781 853 799 Q865 785 871 792 Q883 805 866 824 Q852 839 829 833 Q795 829 780 812 Q770 803 774 791 Z"/>
+</g>
+</g>
+<style>
+#head{transform-origin:720px 585px;animation:headwiggle 3.8s ease-in-out infinite}
+#pastry,#hands{transform-origin:715px 745px;animation:hugbo 2s ease-in-out infinite}
+#eyes{transform-box:fill-box;transform-origin:center;animation:blink 4.4s infinite}
+#legs{transform-origin:730px 790px;animation:legbob 2s ease-in-out infinite}
+@keyframes blink{0%,42%,47%,100%{transform:scaleY(1)}44%,45%{transform:scaleY(.08)}}
+@keyframes headwiggle{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(3deg)}}
+@keyframes hugbo{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes legbob{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(2deg)}}
+</style></svg>
