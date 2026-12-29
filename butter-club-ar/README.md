@@ -63,3 +63,7 @@ Requests up to 60 camera frames per second non-mandatorily. The recorder chooses
 - Native captions use the same vector lettering and yellow/dark keyline as Scan AR, positioned above the original character. Idle, dance, toss, angry and heart phrases follow a 21-second baked timeline. Heart and star effects are included.
 - Body sways and jumps have slower, gentler timing while eyes blink and look left/right.
 - GLB and USDZ use the same timeline, and USDZ also sets explicit visibility for captions/effects/pastry opacity variants. Real iOS Quick Look verification of this correction remains pending; Android Scene Viewer link and GLB were checked in browser only.
+
+## v2.3.2 — responsive landing
+
+The Butter Club landing uses the full available dynamic viewport and safe-area insets. Phone portrait grows each section with the screen; tablet landscape uses a two-column layout with the brand panel beside the scan/world controls. Compact screens scroll naturally without trapping or clipping actions. Camera, recorder and tracking are unchanged from v2.3.1. The native World AR models retain the stable independent body/head rig; their automatic animation now lasts 40 seconds per loop with separate neck, torso, legs and held pastry/hands motion. Captions remain full size for 6–10 seconds per beat, with no brief idle flashes, and counter-transform against body sway to stay readable while framing photos or video.

@@ -97,3 +97,140 @@ a:focus-visible,button:focus-visible{outline:3px solid #79502e;outline-offset:3p
 .preview-bg{background:radial-gradient(ellipse at center,#fff5a4,#efe196)!important}
 #tap{background:#fff5a4;color:#32221b;font-weight:850}.capture-actions button{background:#fff5a4;color:#32221b}
 @media(max-width:360px){#welcome{padding-inline:15px}.hero{grid-template-columns:96px 1fr;gap:10px;padding:16px 11px;min-height:150px}.hero .brand-seal{width:96px;height:96px}.hero h1{font-size:clamp(20px,6.2vw,24px)}.hero .badge{font-size:7px}.targets a{gap:5px}.targets img{width:43px;height:51px}.targets span{font-size:11px}.world-link img{width:42px;height:54px}.world-link::after{font-size:11px}.world-link[data-model=run]::after{font-size:11px}}
+
+/* v2.3.2: viewport-filling landing, responsive proportions on phone/tablet.
+   The native camera stage and its capture controls remain independent. */
+#welcome{
+  --edge:clamp(14px,3.3vw,45px);
+  --gap:clamp(10px,1.8dvh,22px);
+  --card-radius:clamp(15px,3.5vw,27px);
+  width:100%;max-width:none;min-height:100vh;min-height:100dvh;
+  margin:0;display:flex;flex-direction:column;align-items:stretch;
+  gap:var(--gap);
+  padding:max(clamp(12px,2dvh,25px),env(safe-area-inset-top))
+          max(var(--edge),env(safe-area-inset-right))
+          max(clamp(14px,2dvh,26px),env(safe-area-inset-bottom))
+          max(var(--edge),env(safe-area-inset-left));
+  box-sizing:border-box;
+}
+#welcome .brand{padding:0;min-height:clamp(32px,4.6dvh,52px);flex:0 0 auto;gap:12px}
+#welcome .brand .wordmark{width:clamp(185px,54vw,350px);height:clamp(25px,4.2dvh,48px);max-width:72%}
+#welcome .brand span{font-size:clamp(10px,2.65vw,15px);padding:6px 11px;white-space:nowrap}
+#welcome .hero{
+  flex:1.35 0 auto;min-height:clamp(145px,22dvh,264px);
+  margin:0;border-radius:var(--card-radius);grid-template-columns:minmax(100px,36%) minmax(0,1fr);
+  gap:clamp(12px,3.5vw,32px);padding:clamp(16px,3.4vw,34px);
+}
+#welcome .hero .brand-seal{width:100%;height:auto;max-width:245px;aspect-ratio:1/1;justify-self:center}
+#welcome .hero .badge{font-size:clamp(8px,2.15vw,15px);letter-spacing:.09em;margin-bottom:.55em}
+#welcome .hero h1{font-size:clamp(22px,6vw,53px);white-space:normal;line-height:1.02}
+#welcome .hero-copy p:last-child{font-size:clamp(12px,3vw,21px);margin-top:.65em}
+#welcome .hero::before{width:clamp(170px,40vw,380px);height:clamp(170px,40vw,380px);border-width:clamp(25px,6vw,65px)}
+#welcome .hero-star.blue{width:clamp(25px,5.5vw,52px);height:clamp(25px,5.5vw,52px)}
+#welcome .hero-star.red{width:clamp(18px,4vw,37px);height:clamp(18px,4vw,37px)}
+.menu-section{display:flex;flex-direction:column;min-width:0;gap:clamp(6px,1.05dvh,13px)}
+.scan-section{flex:1 0 auto}
+.world-section{flex:.85 0 auto}
+#welcome .section-label{margin:0 0 1px 2px;font-size:clamp(10px,2.6vw,16px);letter-spacing:.12em;min-height:18px}
+#welcome .section-label span{font-size:clamp(12px,3.1vw,20px)}
+#welcome .section-label small{font-size:clamp(10px,2.6vw,16px);text-align:right}
+#welcome .targets,#welcome .world-choices{flex:1 0 auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(9px,2.5vw,19px)}
+#welcome .targets a,#welcome .world-link{gap:clamp(8px,2.3vw,18px);padding:clamp(8px,2.4vw,20px);border-radius:var(--card-radius);min-height:clamp(75px,11.3dvh,138px);min-width:0}
+#welcome .targets img{width:clamp(47px,14vw,104px);height:clamp(55px,8.5dvh,110px);flex-shrink:0;object-fit:cover}
+#welcome .world-link img{width:clamp(46px,13vw,99px);height:clamp(56px,9dvh,118px);flex-shrink:0}
+#welcome .targets span,#welcome .world-link::after,#welcome .world-link[data-model=run]::after{font-size:clamp(12px,3.25vw,21px);line-height:1.2;letter-spacing:0}
+#welcome .targets small{font-size:clamp(9px,2.5vw,15px);font-weight:600;margin-top:4px}
+#welcome .target-help,#welcome .world-help{margin:0 2px;font-size:clamp(11px,2.85vw,17px);line-height:1.35}
+#welcome .menu-action,#welcome #start,#welcome #preview{
+  min-height:clamp(49px,7.1dvh,74px);margin:0;border-radius:clamp(13px,3vw,20px);
+  font-size:clamp(16px,4vw,25px);padding:clamp(9px,1.4dvh,16px) clamp(13px,3vw,25px)!important;
+  grid-template-columns:clamp(26px,6.5vw,40px) 1fr clamp(16px,4vw,22px);gap:clamp(8px,2.5vw,16px)
+}
+#welcome .action-icon{width:clamp(26px,6.5vw,38px);height:clamp(26px,6.5vw,38px)}
+#welcome .action-icon svg{width:clamp(21px,5.5vw,31px);height:clamp(21px,5.5vw,31px)}
+#welcome .credit{flex:0 0 auto;margin:0;padding-top:1px;font-size:clamp(10px,2.5vw,16px);line-height:1.45;text-align:center}
+#welcome #world-support{margin:0;font-size:clamp(11px,2.8vw,17px)}
+/* Wide devices: use both sides of the viewport rather than stretching
+   a narrow phone column. On short screens allow natural scrolling. */
+@media (orientation:landscape) and (min-width:640px), (min-width:1100px){
+  #welcome{
+    --edge:clamp(18px,3vw,54px);
+    --gap:clamp(10px,2dvh,23px);
+    display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);
+    grid-template-rows:auto minmax(min-content,1fr) minmax(min-content,.9fr) auto;
+    grid-template-areas:"brand brand" "hero scan" "hero world" "credit credit";
+    column-gap:clamp(22px,3.5vw,55px);align-content:stretch;
+  }
+  #welcome .brand{grid-area:brand}
+  #welcome .hero{grid-area:hero;grid-template-columns:1fr;align-content:center;justify-items:center;text-align:center;gap:clamp(12px,3dvh,25px);min-height:0;padding:clamp(15px,2.7vw,38px)}
+  #welcome .hero .brand-seal{max-width:min(68%,245px)}
+  #welcome .hero .badge{font-size:clamp(9px,1.3vw,16px)}
+  #welcome .hero h1{font-size:clamp(27px,4.1vw,55px)}
+  #welcome .hero-copy p:last-child{font-size:clamp(12px,1.65vw,21px)}
+  #welcome .scan-section{grid-area:scan}
+  #welcome .world-section{grid-area:world}
+  #welcome .credit{grid-area:credit}
+  #welcome .targets a,#welcome .world-link{min-height:clamp(63px,11dvh,140px);padding:clamp(7px,1.4vw,18px)}
+  #welcome .section-label span{font-size:clamp(12px,1.55vw,20px)}
+  #welcome .section-label,#welcome .section-label small{font-size:clamp(10px,1.2vw,16px)}
+  #welcome .targets span,#welcome .world-link::after,#welcome .world-link[data-model=run]::after{font-size:clamp(12px,1.7vw,21px)}
+  #welcome .targets small,#welcome .target-help,#welcome .world-help,#welcome .credit{font-size:clamp(10px,1.3vw,16px)}
+  #welcome .menu-action,#welcome #start,#welcome #preview{min-height:clamp(43px,8dvh,74px);font-size:clamp(14px,2vw,25px)}
+}
+@media (max-width:360px) and (orientation:portrait){
+  #welcome .hero{grid-template-columns:minmax(89px,35%) minmax(0,1fr);padding:12px;gap:10px}
+  #welcome .hero h1{font-size:clamp(20px,6vw,24px)}
+  #welcome .targets img,#welcome .world-link img{width:42px}
+  #welcome .targets a,#welcome .world-link{padding:7px;gap:7px}
+  #welcome .world-link::after,#welcome .world-link[data-model=run]::after{font-size:11px}
+}
+/* Older Safari fallback retains the original minimum-height behavior. */
+@supports not (height:100dvh){#welcome{min-height:100vh;gap:14px}}
+
+/* Keep the whole printable target visible and avoid a lonely wrapped arrow. */
+#welcome .targets img{object-fit:contain;background:#f7efdf}
+#welcome .world-link::after{content:"Croissant Hug"}
+#welcome .world-link[data-model=run]::after{content:"Croissant Run"}
+@media (orientation:portrait) and (max-height:650px){
+  #welcome{--gap:8px;padding-block:max(9px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-bottom))}
+  #welcome .brand{min-height:26px}
+  #welcome .hero{min-height:118px;padding:10px}
+  #welcome .hero .brand-seal{max-width:100px}
+  .menu-section{gap:5px}
+  #welcome .targets a,#welcome .world-link{min-height:62px;padding:6px}
+  #welcome .targets img,#welcome .world-link img{height:45px}
+  #welcome .menu-action,#welcome #start,#welcome #preview{min-height:45px;padding-block:7px!important}
+}
+@media (orientation:portrait) and (min-width:600px) and (max-height:1050px){
+  #welcome{--gap:clamp(10px,1.45dvh,17px)}
+  #welcome .hero{padding:22px;min-height:218px}
+  #welcome .hero .brand-seal{max-width:200px}
+  #welcome .targets a,#welcome .world-link{min-height:95px;padding:13px}
+  #welcome .targets img,#welcome .world-link img{height:clamp(72px,7.2dvh,90px)}
+}
+@media (orientation:landscape) and (min-width:640px) and (max-height:560px){
+  #welcome{--edge:clamp(10px,2vw,20px);--gap:7px;column-gap:15px;
+    padding-block:max(7px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-bottom));
+    grid-template-columns:minmax(0,34%) minmax(0,1fr);grid-template-rows:auto auto minmax(min-content,1fr) auto}
+  #welcome .brand{min-height:25px}
+  #welcome .brand .wordmark{width:185px;height:24px}
+  #welcome .brand span{font-size:10px;padding:3px 8px}
+  #welcome .hero{padding:10px;gap:8px;border-radius:15px}
+  #welcome .hero .brand-seal{max-width:min(60%,108px)}
+  #welcome .hero .badge{font-size:9px;margin-bottom:4px}
+  #welcome .hero h1{font-size:clamp(23px,3.25vw,32px)}
+  #welcome .hero-copy p:last-child{font-size:11px;margin-top:5px}
+  #welcome .hero::before{border-width:25px}
+  .menu-section{gap:4px}
+  #welcome .section-label,#welcome .section-label small{font-size:10px;min-height:14px}
+  #welcome .section-label span{font-size:11px}
+  #welcome .targets a,#welcome .world-link{min-height:49px;padding:5px 8px;border-radius:12px;gap:8px}
+  #welcome .targets img,#welcome .world-link img{height:42px;width:43px}
+  #welcome .targets span,#welcome .world-link::after,#welcome .world-link[data-model=run]::after{font-size:12px}
+  #welcome .targets small{font-size:9px;margin-top:2px}
+  #welcome .target-help,#welcome .world-help{font-size:10px}
+  #welcome .menu-action,#welcome #start,#welcome #preview{min-height:43px;font-size:14px;padding:5px 9px!important;border-radius:11px;grid-template-columns:24px 1fr 16px;gap:8px}
+  #welcome .action-icon{width:24px;height:24px}
+  #welcome .action-icon svg{width:19px;height:19px}
+  #welcome .credit{font-size:9px;line-height:1.22}
+}
