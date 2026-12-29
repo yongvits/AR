@@ -1,5 +1,5 @@
 self.window=self;
-importScripts('jsfeat.js','tracker-kernel.js','shape-templates.js?v=1.8','shape-tracker.js?v=1.8','pose-flow.js?v=1.4');
+importScripts('jsfeat.js','tracker-kernel.js','shape-templates.js?v=2.0','shape-tracker.js?v=2.0','pose-flow.js?v=1.4');
 let targets=[],locked=null,lastConfirm=-Infinity,lastCheck=-Infinity,flow=new LocalPoseFlow(),misses=0;
 function ink(data){
  const m=new Uint8Array(data.length);
@@ -28,7 +28,7 @@ function detect(data,w,h,now){
  const quick=ButterShape.scan(data,w,h,true);
  if(quick&&(quick.id===0||quick.dice>=.72))return quick;
  const phase=misses++%3;
- if(phase===0){const p=ButterShape.scan(data,w,h);if(p)return p;}
+ if(phase===0){const line=ButterShape.scanMascot(data,w,h);if(line)return line;const p=ButterShape.scan(data,w,h);if(p)return p;}
  else if(phase===1){const p=ButterShape.scan(data,w,h,true,true)||ButterShape.scan(data,w,h,false,true);if(p)return p;}
  else{
   const m=ink(data),candidates=[];
@@ -72,7 +72,7 @@ self.onmessage=e=>{
     lastCheck=now;const verified=confirm(data,w,h,tracked);
     if(verified){lastConfirm=now;best=verified;flow.pose=verified;}
    }
-   if(now-lastConfirm<=(locked.id===0?900:680)){locked=best;postMessage({type:'result',pose:best,time:now});return;}
+   if(now-lastConfirm<=(locked.id===0||locked.seed?.name?.startsWith('mascot-ridge-')||locked.seed?.name?.startsWith('mascot-line-')?900:680)){locked=best;postMessage({type:'result',pose:best,time:now});return;}
   }
   // When the ink pattern is obscured, try the local template around the
   // measured coordinates, then reacquire. Never follow a stale screen pose.

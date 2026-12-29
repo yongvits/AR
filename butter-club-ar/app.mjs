@@ -1,6 +1,6 @@
 import {ButterSounds} from './sound-effects.mjs?v=1.7';
 import {MascotAnimator} from './mascot-animation.mjs?v=1.9';
-import {ARCapture} from './capture.mjs?v=1.9';
+import {ARCapture} from './capture.mjs?v=2.0';
 import {artPose,cssPlane,smoothPose,predictPose} from './pose-geometry.mjs?v=1.9';
 const $=id=>document.getElementById(id);
 const stage=$('stage'),intro=$('welcome'),video=$('camera'),anchor=$('anchor'),mascot=$('mascot'),status=$('status'),scan=$('scan'),tap=$('tap');
@@ -18,7 +18,7 @@ async function pixels(src,w,h){
 async function init(){
  if(worker&&ready)return;
  if(worker)worker.terminate();
- worker=new Worker('./tracker-worker.js?v=1.8');ready=false;
+ worker=new Worker('./tracker-worker.js?v=2.0');ready=false;
  worker.onmessage=e=>{
   const d=e.data;
   if(d.type==='ready'){ready=true;if(live)status.textContent='ส่องโลโก้ด้านใดด้านหนึ่งของแก้ว';}
@@ -55,7 +55,7 @@ function tick(t){
   const frame=ctx.getImageData(0,0,w,h);busy=true;lastSend=t;
   worker.postMessage({type:'frame',data:frame.data.buffer,w,h,time:t},[frame.data.buffer]);
  }
- if(lastPose&&t-lastSeen<(lastPose.id===0?820:540))place(lastPose,t);
+ if(lastPose&&t-lastSeen<(lastPose.id===0||lastPose.seed?.name?.startsWith("mascot-ridge-")||lastPose.seed?.name?.startsWith("mascot-line-")?820:540))place(lastPose,t);
  else if(lastPose){lastPose=null;hideTarget();scan.hidden=false;status.textContent='ส่องโลโก้บนแก้วอีกครั้ง';}
  raf=requestAnimationFrame(tick);
 }

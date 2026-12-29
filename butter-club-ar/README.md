@@ -1,4 +1,4 @@
-# The Butter Club · Mushroom WebAR v1.9
+# The Butter Club · Mushroom WebAR v2.0
 
 Standalone mobile WebAR demo, built from the two cup-side photographs and two colored mascot artwork references supplied by the owner. Cropped logo areas and their cream-ink masks are the only scan inputs; the full reference photographs and the test captures are not deployed.
 
@@ -35,3 +35,9 @@ More responsive wordmark acquisition using three additional regional printed-ink
 
 ## v1.9
 Butter-yellow poster lettering above the mascot for every animation and in captured images/video. A fine flat navy keyline provides contrast without drop shadows. The full title/character composition stays anchored to the printed target and uses the existing uniform physical plane.
+
+## v2.0 video recording
+Standard 720×1280 portrait or 1280×720 landscape video, with uniform camera/AR mapping and audio effects. Prefer native AVC / AAC recording, wait for the actual encoder stop, then validate and normalize locally into a regular fast-start H.264/AAC MP4 (AAC software fallback when needed). Original formats remain honestly labeled if normalization is unavailable. Playback preview appears before sharing or downloading. No microphone or upload. Vendor source and license notices in vendor/video.
+
+## v2.0 mascot target
+Added line-ink region templates for the new curved-cup mascot-side example and a thin bright-ridge mask. Independent head/body regions verify the same target placement, support changing reflections, and reduce acquisition failures without loosening unrelated wordmark matching. No full screenshot is deployed.

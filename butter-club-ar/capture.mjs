@@ -29,11 +29,11 @@ export class ARCapture{
   this.dock=$('capture-dock');this.shutter=$('shutter');this.recButton=$('record-video');this.lastButton=$('last-capture');this.result=$('capture-result');this.hint=$('capture-hint');this.timer=$('rec-time');this.note=$('capture-note');
   this.output=document.createElement('canvas');this.ctx=this.output.getContext('2d',{alpha:false});
   this.sprite=document.createElement('canvas');this.sprite.width=Math.round(SW*ART_RES);this.sprite.height=Math.round(SH*ART_RES);this.spriteCtx=this.sprite.getContext('2d');
-  this.live=false;this.file=null;this.rec=null;this.finalizing=false;this.press=null;this.raf=0;this.recordStart=0;this.holdTimer=0;this.parts=[];this.lastDraw=0;
+  this.live=false;this.file=null;this.rec=null;this.finalizing=false;this.press=null;this.raf=0;this.recordStart=0;this.holdTimer=0;this.parts=[];this.lastDraw=0;this.fileInfo=null;this.previewUrl=null;this.preview=$("capture-preview");
   this.setup();
  }
- enable(live){this.live=live;this.dock.hidden=!live;this.result.hidden=true;this.lastButton.hidden=!this.file;this.shutter.disabled=false;this.recButton.disabled=false;}
- disable(){this.live=false;clearTimeout(this.holdTimer);this.press=null;if(this.rec)this.stop(true);this.dock.hidden=true;this.result.hidden=true;}
+ enable(live){this.live=live;this.dock.hidden=!live;this.result.hidden=true;this.closePreview();this.lastButton.hidden=!this.file;this.shutter.disabled=false;this.recButton.disabled=false;}
+ disable(){this.live=false;clearTimeout(this.holdTimer);this.press=null;if(this.rec)this.stop(true);this.dock.hidden=true;this.result.hidden=true;this.closePreview();}
  setup(){
   const block=e=>{if(e.cancelable)e.preventDefault();e.stopPropagation();};
   for(const type of ['contextmenu','selectstart','dragstart','dblclick'])this.dock.addEventListener(type,block,{capture:true});
@@ -51,16 +51,16 @@ export class ARCapture{
   this.shutter.addEventListener('click',e=>{block(e);if(e.detail===0&&!this.press&&!this.rec)this.photo();});
   this.recButton.addEventListener('click',e=>{e.stopPropagation();if(this.rec)this.stop();else this.start()});
   this.lastButton.addEventListener('click',e=>{e.stopPropagation();this.showSave()});
-  $('close-capture').onclick=()=>{this.result.hidden=true;this.dock.hidden=!this.live;};
+  $('close-capture').onclick=()=>{this.closePreview();this.result.hidden=true;this.dock.hidden=!this.live;};
   $('save-capture').onclick=()=>this.share();
   $('download-capture').onclick=()=>this.download();
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&this.rec)this.stop(true)});
  }
  message(text){this.hint.textContent=text;clearTimeout(this.msgTimer);this.msgTimer=setTimeout(()=>{this.hint.textContent='Tap for photo · Hold for video'},2600)}
- setSize(){
+ setSize(video=false){
   const r=this.stage.getBoundingClientRect();if(!r.width||!r.height||!this.video.videoWidth)return false;
-  const s=Math.min(2,1280/Math.max(r.width,r.height)),even=v=>Math.max(2,2*Math.round(v/2));
-  this.output.width=even(r.width*s);this.output.height=even(r.height*s);return true;
+  if(video){const portrait=r.height>=r.width;this.output.width=portrait?720:1280;this.output.height=portrait?1280:720;return true;}
+  const s=Math.min(2,1280/Math.max(r.width,r.height)),even=v=>Math.max(2,2*Math.round(v/2));this.output.width=even(r.width*s);this.output.height=even(r.height*s);return true;
  }
  drawSprite(){
   const c=this.spriteCtx;c.setTransform(ART_RES,0,0,ART_RES,0,0);c.clearRect(0,0,SW,SH);
@@ -76,15 +76,15 @@ export class ARCapture{
  composite(){
   if(this.video.readyState<2||!this.video.videoWidth)return false;
   const c=this.ctx,ow=this.output.width,oh=this.output.height,r=this.stage.getBoundingClientRect();if(!r.width||!r.height||!ow||!oh)return false;
-  const vw=this.video.videoWidth,vh=this.video.videoHeight,f=Math.max(ow/vw,oh/vh),cw=vw*f,ch=vh*f;
+  const vw=this.video.videoWidth,vh=this.video.videoHeight,fit=Math.min(ow/r.width,oh/r.height),ox=(ow-r.width*fit)/2,oy=(oh-r.height*fit)/2,f=Math.max(r.width/vw,r.height/vh)*fit,cw=vw*f,ch=vh*f;
   c.setTransform(1,0,0,1,0,0);c.fillStyle='#000';c.fillRect(0,0,ow,oh);c.drawImage(this.video,(ow-cw)/2,(oh-ch)/2,cw,ch);
   if(!this.anchor.classList.contains('visible')||!this.mascot.width)return true;
   const ast=getComputedStyle(this.anchor),fst=getComputedStyle(this.figure),outer=readMatrix(ast.transform),inner=readMatrix(fst.transform);
   if(ast.transform==='none')return true;
-  this.drawSprite();const ratioX=ow/r.width,ratioY=oh/r.height;
+  this.drawSprite();
   // Exact CSS projective homography plus actual figure bounce transform.
   const M=outer.multiply(new DOMMatrix().translate(W/2,H,0)).multiply(inner).multiply(new DOMMatrix().translate(-W/2,-H,0));
-  const map=(x,y)=>{const p=transformPoint(M,x/ART_RES-PAD_X,y/ART_RES-PAD_Y);return {x:p.x*ratioX,y:p.y*ratioY,w:p.w}};
+  const map=(x,y)=>{const p=transformPoint(M,x/ART_RES-PAD_X,y/ART_RES-PAD_Y);return {x:p.x*fit+ox,y:p.y*fit+oy,w:p.w}};
   const sw=this.sprite.width,sh=this.sprite.height;
   c.globalAlpha=Math.max(0,Math.min(1,(Number(ast.opacity)||0)*(Number(fst.opacity)||0)));
   const perspective=(Math.abs(M.m14)*SW+Math.abs(M.m24)*SH),n=perspective>.17?8:4;
@@ -108,36 +108,80 @@ export class ARCapture{
  start(){
   if(!this.live||this.rec||this.finalizing)return false;
   if(!this.output.captureStream||!window.MediaRecorder){this.message('Open in Safari to record');return false;}
-  if(!this.setSize()||!this.composite()){this.message('Camera is not ready');return false;}
-  this.sound?.unlock();let stream=this.output.captureStream(30),chosen=null;
-  const audio=this.sound?.audioTrack();if(audio)stream.addTrack(audio);
-  const mimes=audio?['video/mp4;codecs=avc1.42001f,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm','']:safari?['video/mp4;codecs=avc1.42001f','video/mp4','video/webm;codecs=vp8','']:['video/mp4;codecs=avc1.42001f','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp8','video/webm',''];
+  if(!this.setSize(true)||!this.composite()){this.message('Camera is not ready');return false;}
+  this.sound?.unlock();const stream=this.output.captureStream(30),audio=this.sound?.audioTrack();if(audio)stream.addTrack(audio);
+  const h264aac=['video/mp4;codecs="avc1.42E01F,mp4a.40.2"','video/mp4;codecs="avc1.42001f,mp4a.40.2"','video/mp4;codecs="avc1.4D401F,mp4a.40.2"'];
+  // Prefer exact AVC/AAC codecs on iPhone. If AAC is not supported by the
+  // browser, retain AVC+Opus and convert only the audio locally at stop.
+  const h264opus=['video/mp4;codecs="avc1.42001f,opus"','video/mp4;codecs="avc1,opus"'];
+  let mimes=audio?[...h264aac,...(safari?['video/mp4',...h264opus]:[...h264opus,'video/mp4']),'video/webm;codecs="vp8,opus"','video/webm']:['video/mp4;codecs="avc1.42001f"','video/mp4;codecs="avc1"','video/mp4','video/webm;codecs="vp8"','video/webm'];
+  let chosen=null;
   for(const mimeType of mimes){
-   try{if(mimeType&&MediaRecorder.isTypeSupported&&!MediaRecorder.isTypeSupported(mimeType))continue;const r=new MediaRecorder(stream,mimeType?{mimeType,videoBitsPerSecond:6000000}:{videoBitsPerSecond:6000000});r.start(250);chosen=r;break;}catch{}
+   try{if(MediaRecorder.isTypeSupported&&!MediaRecorder.isTypeSupported(mimeType))continue;const r=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:4800000,audioBitsPerSecond:128000});chosen=r;break;}catch{}
   }
-  if(!chosen&&audio){stream.removeTrack(audio);audio.stop();for(const mimeType of ['video/mp4','video/webm','']){try{if(mimeType&&MediaRecorder.isTypeSupported&&!MediaRecorder.isTypeSupported(mimeType))continue;const r=new MediaRecorder(stream,mimeType?{mimeType,videoBitsPerSecond:6000000}:{videoBitsPerSecond:6000000});r.start(250);chosen=r;break}catch{}}}
   if(!chosen){stream.getTracks().forEach(t=>t.stop());this.message('Video recording unsupported');return false;}
   this.rec=chosen;this.recStream=stream;this.parts=[];this.recordStart=performance.now();this.lastDraw=0;let finished=false;
   chosen.ondataavailable=e=>{if(!finished&&e.data?.size)this.parts.push(e.data)};
-  chosen.onerror=()=>this.stop(true);
-  chosen.onstop=()=>{if(finished)return;finished=true;clearTimeout(this.finishTimer);stream.getTracks().forEach(t=>t.stop());this.rec=null;this.finalizing=false;const mime=this.parts[0]?.type||chosen.mimeType||'video/mp4';const blob=new Blob(this.parts,{type:mime});this.parts=[];if(blob.size>0)this.hold(blob,mime.split(';')[0]);else this.message('No video recorded');};
+  chosen.onerror=()=>{if(this.rec===chosen)this.stop(true);};
+  chosen.onstop=async()=>{
+   if(finished)return;finished=true;clearTimeout(this.finishTimer);stream.getTracks().forEach(t=>t.stop());this.rec=null;cancelAnimationFrame(this.raf);this.finalizing=true;this.dock.classList.remove('recording');this.timer.hidden=true;this.recButton.querySelector('span').textContent='REC';this.recButton.setAttribute('aria-label','Start video recording');
+   const mime=this.parts[0]?.type||chosen.mimeType||'';const blob=new Blob(this.parts,{type:mime});this.parts=[];
+   this.hint.textContent='Preparing MP4…';this.shutter.disabled=true;this.recButton.disabled=true;
+   try{
+    if(!blob.size)throw Error('No video recorded');
+    const header=new Uint8Array(await blob.slice(0,16).arrayBuffer()),mp4=String.fromCharCode(...header.slice(4,8))==='ftyp',webm=header[0]===0x1a&&header[1]===0x45&&header[2]===0xdf&&header[3]===0xa3;
+    if(!mp4&&!webm)throw Error('Unknown video container');
+    // Native recording may yield fMP4, VP9, or Opus even for a .mp4 MIME.
+    // Validate, copy/convert as needed into a normal fast-start AVC/AAC MP4.
+    try{
+     const editor=await import('./vendor/video/finalizer.js?v=2.0');
+     const info=await editor.finalizeVideo(blob,p=>{this.hint.textContent='Preparing MP4… '+Math.round(p*100)+'%'});
+     this.hold(info.blob,'video/mp4',info);
+    }catch(err){
+     console.warn('MP4 normalization',err);
+     // Keep the original media; never rename WebM or advertise a fallback
+     // codec as a confirmed Photos-compatible H.264/AAC file.
+     const editor=await import('./vendor/video/finalizer.js?v=2.0').catch(()=>null);
+     const info=editor?await editor.inspectRecording(blob).catch(()=>null):null;
+     if(!info||info.duration<=.1)throw Error('Recording could not be verified');
+     this.hold(blob,mp4?'video/mp4':'video/webm',{...info,compatible:false,original:true});
+    }
+   }catch(e){this.message('Recording could not be finalized. Please try again.');console.warn(e);}
+   finally{this.finalizing=false;this.shutter.disabled=false;this.recButton.disabled=false;this.hint.textContent='Tap for photo · Hold for video';}
+  };
+  // Record a single completed file instead of 250ms fragments. Only the real
+  // stop event may deliver the result; no forced synthetic final event.
+  try{chosen.start()}catch(err){this.rec=null;stream.getTracks().forEach(t=>t.stop());this.message('Video recording unsupported');return false;}
   this.dock.classList.add('recording');this.timer.hidden=false;this.timer.textContent='● 0:00';this.recButton.querySelector('span').textContent='STOP';this.recButton.setAttribute('aria-label','Stop video recording');
-  const tick=t=>{if(!this.rec)return;const s=Math.floor((t-this.recordStart)/1000);this.timer.textContent='● '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(t-this.lastDraw>=30){this.composite();this.lastDraw=t;}if(s>=60){this.stop(true);return;}this.raf=requestAnimationFrame(tick)};this.raf=requestAnimationFrame(tick);return true;
+  let next=performance.now();const interval=1000/30;
+  const tick=t=>{if(this.rec!==chosen)return;const s=Math.floor((t-this.recordStart)/1000);this.timer.textContent='● '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(t>=next-2){this.composite();next+=interval;if(next<t-interval)next=t+interval;}if(s>=60){this.stop(true);return;}this.raf=requestAnimationFrame(tick)};this.raf=requestAnimationFrame(tick);return true;
  }
  stop(force=false){
   if(!this.rec||this.finalizing)return;
   const elapsed=performance.now()-this.recordStart;
-  if(!force&&elapsed<500){setTimeout(()=>this.stop(true),500-elapsed);return;}
-  const active=this.rec;this.finalizing=true;this.rec=null;cancelAnimationFrame(this.raf);
+  if(!force&&elapsed<600){clearTimeout(this.delayedStop);const active=this.rec;this.delayedStop=setTimeout(()=>{if(this.rec===active)this.stop(true)},600-elapsed);return;}
+  clearTimeout(this.delayedStop);const active=this.rec;this.finalizing=true;this.rec=null;cancelAnimationFrame(this.raf);
   this.dock.classList.remove('recording');this.timer.hidden=true;this.recButton.querySelector('span').textContent='REC';this.recButton.setAttribute('aria-label','Start video recording');
-  this.finishTimer=setTimeout(()=>active.onstop(),3000);
-  try{if(active.state!=='inactive')active.stop();else active.onstop();}catch{active.onstop();}
+  this.shutter.disabled=true;this.recButton.disabled=true;this.hint.textContent='Finishing video…';
+  // Safari can take several seconds to close the media file. Don't save an
+  // incomplete fragment if the encoder has not fired its actual stop event.
+  this.finishTimer=setTimeout(()=>{if(this.finalizing){this.message('Still finishing video…');}},4000);
+  try{if(active.state!=='inactive')active.stop()}catch(e){console.warn(e);this.finalizing=false;this.shutter.disabled=false;this.recButton.disabled=false;this.recStream?.getTracks().forEach(t=>t.stop());this.message('Unable to finish video');}
  }
- hold(blob,mime){
-  const ext=mime==='image/jpeg'?'jpg':mime==='video/webm'?'webm':'mp4';this.file=new File([blob],'ButterClub-AR-'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext,{type:mime});
+ hold(blob,mime,info=null){
+  const ext=mime==='image/jpeg'?'jpg':mime==='video/webm'?'webm':'mp4';this.file=new File([blob],'ButterClub-AR-'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext,{type:mime});this.fileInfo=info;
   this.lastButton.hidden=false;if(this.live)this.showSave();
  }
- showSave(){if(!this.file||!this.live)return;const f=this.file,isVideo=f.type.startsWith('video/');$('capture-type').textContent=isVideo?'Video ready':'Photo ready';$('save-capture').hidden=!navigator.share;$('save-capture').textContent=ios&&f.type!=='video/webm'?'Save to Photos':'Share file';this.note.textContent=f.type==='video/webm'?'WebM video · use Download if Photos does not support it.':'';this.dock.hidden=true;this.result.hidden=false;}
- async share(){if(!this.file)return;try{const data={files:[this.file]};if(navigator.canShare&&!navigator.canShare(data)){this.note.textContent='Sharing unavailable. Use Download.';return;}await navigator.share(data);this.result.hidden=true;this.dock.hidden=!this.live;}catch(e){if(e.name!=='AbortError')this.note.textContent='Use Download to save this file.';}}
- download(){if(!this.file)return;const a=document.createElement('a'),URLx=URL.createObjectURL(this.file);a.href=URLx;a.download=this.file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(URLx),60000);this.result.hidden=true;this.dock.hidden=!this.live;}
+ closePreview(){if(!this.preview)return;this.preview.pause();this.preview.removeAttribute('src');this.preview.load();this.preview.hidden=true;if(this.previewUrl){URL.revokeObjectURL(this.previewUrl);this.previewUrl=null;}}
+ showSave(){
+  if(!this.file||!this.live)return;this.closePreview();
+  const f=this.file,isVideo=f.type.startsWith('video/'),info=this.fileInfo,compatible=!isVideo||info?.compatible===true;
+  $('capture-type').textContent=isVideo?'Video ready':'Photo ready';$('save-capture').hidden=!navigator.share;$('save-capture').textContent=ios&&compatible?'Save to Photos':'Share file';
+  if(isVideo){this.previewUrl=URL.createObjectURL(f);this.preview.src=this.previewUrl;this.preview.hidden=false;this.preview.playsInline=true;this.preview.preload='metadata';}
+  this.note.textContent=isVideo?(compatible?'MP4 · H.264'+(info.audioCodec?' + AAC':'')+' · '+info.width+'×'+info.height:'Original '+(f.type==='video/webm'?'WebM':'MP4')+' · Photos compatibility not guaranteed. Use Download.'):'';
+  this.dock.hidden=true;this.result.hidden=false;
+ }
+
+ async share(){if(!this.file)return;try{const data={files:[this.file]};if(navigator.canShare&&!navigator.canShare(data)){this.note.textContent='Sharing unavailable. Use Download.';return;}await navigator.share(data);this.closePreview();this.result.hidden=true;this.dock.hidden=!this.live;}catch(e){if(e.name!=='AbortError')this.note.textContent='Use Download to save this file.';}}
+ download(){if(!this.file)return;const a=document.createElement('a'),URLx=URL.createObjectURL(this.file);a.href=URLx;a.download=this.file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(URLx),60000);this.closePreview();this.result.hidden=true;this.dock.hidden=!this.live;}
 }

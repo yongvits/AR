@@ -6,10 +6,10 @@ function smallMask(data,w,h,mode){
  for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){
   let n=0,sum=0;for(let yy=Math.floor(y*s);yy<Math.min(h,(y+1)*s);yy+=step)for(let xx=Math.floor(x*s);xx<Math.min(w,(x+1)*s);xx+=step){
    const i=(yy*w+xx)*4,r=data[i],g=data[i+1],b=data[i+2];
-   sum+=mode===4?(.299*r+.587*g+.114*b)/255:mode===5?((r+g)/2-b+255)/510:Number(mode===1?g>100&&g-r>6&&g-b>4&&g<1.48*r:mode===3?r>105&&r>g*1.025&&g-b>25&&r-b>45:mode===2?g>85&&r/g>.91&&r/g<1.18&&r-b>24&&g-b>24:r>85&&g>75&&g/r>.81&&g-b>16);n++;
+   sum+=(mode===4||mode===6)?(.299*r+.587*g+.114*b)/255:mode===5?((r+g)/2-b+255)/510:Number(mode===1?g>100&&g-r>6&&g-b>4&&g<1.48*r:mode===3?r>105&&r>g*1.025&&g-b>25&&r-b>45:mode===2?g>85&&r/g>.91&&r/g<1.18&&r-b>24&&g-b>24:r>85&&g>75&&g/r>.81&&g-b>16);n++;
   }a[y*dw+x]=sum/Math.max(1,n);
  }
- if(mode===4||mode===5){
+ if(mode===4||mode===5||mode===6){
   const base=new Float32Array((dw+1)*(dh+1));
   for(let y=0;y<dh;y++){let row=0;for(let x=0;x<dw;x++){row+=a[y*dw+x];base[(y+1)*(dw+1)+x+1]=base[y*(dw+1)+x+1]+row}}
   const out=new Float32Array(a.length),stride=dw+1;
@@ -18,7 +18,15 @@ function smallMask(data,w,h,mode){
    const v=a[y*dw+x],local=Math.min(avg(x,y,5),avg(x,y,11)),diff=v-local;
    out[y*dw+x]=Math.max(0,Math.min(1,(diff-(mode===5?.008:.018))/(mode===5?.030:.070)));
   }
-  a.set(out);
+  if(mode===6){
+   // Thin printed highlights survive even when ice/glare creates a bright region.
+   // Suppress the interior of those large bright regions.
+   for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){
+    const i=y*dw+x,v=out[i];let sum=0,n=0;
+    for(let yy=Math.max(0,y-2);yy<=Math.min(dh-1,y+2);yy++)for(let xx=Math.max(0,x-2);xx<=Math.min(dw-1,x+2);xx++){sum+=out[yy*dw+xx];n++}
+    a[i]=v*Math.max(.12,Math.min(1,(v-sum/n+.06)*2.2));
+   }
+  }else a.set(out);
  }
  const integ=new Float32Array((dw+1)*(dh+1));
  for(let y=0;y<dh;y++){let row=0;for(let x=0;x<dw;x++){row+=a[y*dw+x];integ[(y+1)*(dw+1)+x+1]=integ[y*(dw+1)+x+1]+row}}
@@ -68,9 +76,11 @@ function dens(t){let d=cache.get(t);if(d===undefined){d=t.grid.reduce((a,b)=>a+b
 function scanMode(m,templates,angles,fast){
  const candidates=[];
  for(const t of templates){
+  if(t.lineInk && m.mode!==6 && m.mode!==4 && m.mode!==5)continue;
+  if(m.mode===6&&!t.lineInk)continue;
   if(m.mode===0&&t.name.startsWith('green'))continue;
   if((m.mode===2||m.mode===3)&&t.name.startsWith('green'))continue;
-  const density=dens(t),min=t.id===0?(t.regional?18:21):26;
+  const density=dens(t),min=t.id===0?(t.regional?18:21):t.lineInk?18:26;
   for(let ww=min;ww<m.dw*.99;ww*=1.22)for(const k of [.85,1,1.17]){
    const hh=ww/t.ratio*k;if(hh>m.dh*.81||hh<14)continue;
    const sx=Math.max(3,Math.round(ww*.09)),sy=Math.max(3,Math.round(hh*.1));
@@ -98,11 +108,12 @@ function scanMode(m,templates,angles,fast){
    let delta=(key==='ang'?.13:key==='x'||key==='w'?p.w*.07:p.h*.07)*step;
    let result=p;for(const dir of [-1,1]){const q={...p,[key]:p[key]+dir*delta};if(q.w<15||q.h<13)continue;Object.assign(q,calc(m,t,q,false));if(q.score>result.score)result=q}p=result;
   }
-  const contrast=m.mode>=4,th=contrast?(t.id===1?.70:.78):t.regional?.76:t.id===1?.64:.72;
+  const contrast=m.mode>=4,th=t.lineInk?.56:contrast?(t.id===1?.70:.78):t.regional?.76:t.id===1?.64:.72;
   if(p.dice>th&&p.recall>(t.id===1?.43:.57)&&p.clutter<(t.id===0?.30:.32)){
    // Weaker logo matches must agree with another printed region at the
    // SAME placement, preventing an arbitrary long word from triggering AR.
    if(t.id===0&&p.dice<(t.regional?.80:.77)&&!supporting(m,t,p))continue;
+   if(t.lineInk&&!supportingMascot(m,t,p))continue;
    if(!best||p.score>best.score)best=p;
   }
  }
@@ -118,8 +129,31 @@ function supporting(m,t,p){
   const r=calc(m,other,q,false);if(r.dice>.68&&r.recall>.52&&r.clutter<.32)return true;
  }return false;
 }
+function supportingMascot(m,t,p){
+ const hit=pose({...p,m,t});
+ for(const other of scope.BUTTER_SHAPES){
+  if(!other.lineInk||other===t||other.part===t.part)continue;
+  const q=projectedSeed({...hit,seed:{...hit.seed,name:other.name}},m.dw*m.s,m.dh*m.s);
+  if(!q||q.w<13||q.h<13||q.x-q.w/2<0||q.x+q.w/2>m.dw||q.y-q.h/2<0||q.y+q.h/2>m.dh)continue;
+  // Small local adjustments compensate for cylindrical foreshortening.
+  for(const dx of [-.045,0,.045])for(const dy of [-.045,0,.045]){
+   const z=calc(m,other,{...q,x:q.x+q.w*dx,y:q.y+q.h*dy},false);
+   if(z.dice>.56&&z.recall>.45&&z.clutter<.24)return true;
+  }
+ }
+ return false;
+}
+function scanMascot(data,w,h){
+ const templates=scope.BUTTER_SHAPES.filter(t=>t.lineInk);
+ if(!templates.length)return null;
+ for(const angles of [[0],[-.17,.17]])for(const mode of [6,4,5]){
+  const m=smallMask(data,w,h,mode),r=scanMode(m,templates,angles,false);
+  if(r)return pose(r);
+ }
+ return null;
+}
 function scan(data,w,h,fast=false,contrast=false){
- const templates=scope.BUTTER_SHAPES.filter(t=>!fast||t.regional||t.name==='front'||t.name==='greenmascot4'||t.name==='mascot');
+ const templates=scope.BUTTER_SHAPES.filter(t=>!t.lineInk&&(!fast||t.regional||t.name==='front'||t.name==='greenmascot4'||t.name==='mascot'));
  let best=null;
  // Yellow, pale green, and neutral ink, plus relative luminance and
  // yellow-channel contrast for milk/clear cups and changed illumination.
@@ -143,10 +177,10 @@ function confirm(data,w,h,pose){
  const seed=projectedSeed(pose,w,h);if(!seed)return null;
  const t=scope.BUTTER_SHAPES.find(v=>v.name===seed.name);if(!t)return null;
  // Change masks during tracking if drink color/reflection changes.
- const modes=t.id===0?[seed.mode,...[3,1,0,2,4,5].filter(x=>x!==seed.mode)]:[seed.mode,...[1,0].filter(x=>x!==seed.mode)];
+ const modes=t.id===0?[seed.mode,...[3,1,0,2,4,5].filter(x=>x!==seed.mode)]:[seed.mode,...[1,0,3,2,4,5,6].filter(x=>x!==seed.mode)];
  for(const mode of modes){
   const m=smallMask(data,w,h,mode),q=calc(m,t,seed,false);
-  if(q.dice>=(t.id===1?.49:.57)&&q.recall>=(t.id===1?.36:.46)&&q.clutter<=.38)return {...q,seed:{...seed,mode}};
+  if(q.dice>=(t.lineInk?.49:t.id===1?.49:.57)&&q.recall>=(t.id===1?.36:.46)&&q.clutter<=.38){if(t.lineInk&&!supportingMascot(m,t,{...seed,...q}))continue;return {...q,seed:{...seed,mode}};}
  }
  return null;
 }
@@ -172,19 +206,19 @@ function track(data,w,h,old){
   let delta=(key==='ang'?.08:key==='x'||key==='w'?p.w*.05:p.h*.05)*step;
   let result=p;for(const dir of [-1,1]){const q={...p,[key]:p[key]+dir*delta};if(q.w<24||q.h<14)continue;Object.assign(q,calc(m,t,q,false));if(q.score>result.score)result=q}p=result;
  }
- if(p.dice<(t.id===1?.57:.63)||p.recall<(t.id===1?.40:.52)||p.clutter>.33){
-  if(t.id!==0)return null;
+ if(p.dice<(t.lineInk?.52:t.id===1?.57:.63)||p.recall<(t.id===1?.40:.52)||p.clutter>.33||(t.lineInk&&!supportingMascot(m,t,p))){
+  if(t.id!==0&&!t.lineInk)return null;
   let alt=null;
-  for(const mode of [3,1,0,2,4,5].filter(x=>x!==seed.mode)){
+  for(const mode of [3,1,0,2,4,5,6].filter(x=>x!==seed.mode)){
    const mm=smallMask(data,w,h,mode);
    for(const dx of [-.07,0,.07])for(const dy of [-.07,0,.07]){
     const q={...seed,x:seed.x+dx*seed.w,y:seed.y+dy*seed.h},z=calc(mm,t,q,false);
-    if(z.dice>.66&&z.recall>.54&&z.clutter<.32&&(!alt||z.score>alt.score))alt={...q,...z,t,m:mm};
+    if(z.dice>(t.lineInk?.52:.66)&&z.recall>(t.lineInk?.42:.54)&&z.clutter<.32&&(!alt||z.score>alt.score))alt={...q,...z,t,m:mm};
    }
   }
-  return alt?pose(alt):null;
+  return alt&&(!t.lineInk||supportingMascot(alt.m,t,alt))?pose(alt):null;
  }
  return pose({...p,t,m});
 }
-scope.ButterShape={scan,track,confirm,projectedSeed,smallMask,calc};
+scope.ButterShape={scan,scanMascot,track,confirm,projectedSeed,smallMask,calc};
 })(self);
