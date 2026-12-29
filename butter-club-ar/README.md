@@ -1,4 +1,4 @@
-# The Butter Club · Mushroom WebAR v2.0
+# The Butter Club · Mushroom WebAR v2.1
 
 Standalone mobile WebAR demo, built from the two cup-side photographs and two colored mascot artwork references supplied by the owner. Cropped logo areas and their cream-ink masks are the only scan inputs; the full reference photographs and the test captures are not deployed.
 
@@ -41,3 +41,6 @@ Standard 720×1280 portrait or 1280×720 landscape video, with uniform camera/AR
 
 ## v2.0 mascot target
 Added line-ink region templates for the new curved-cup mascot-side example and a thin bright-ridge mask. Independent head/body regions verify the same target placement, support changing reflections, and reduce acquisition failures without loosening unrelated wordmark matching. No full screenshot is deployed.
+
+## v2.1 recording
+The capture compositor uses one continuous perspective-correct GPU quad with premultiplied transparency (no triangle clipping seams). On WebCodecs-compatible devices, records regular AVC/AAC MP4 using exactly 30 frames per elapsed second. If the device cannot render on every frame, earlier images are held rather than compressing real time. Sound effects are rendered on the same elapsed timeline. The legacy recorder checks its actual duration against the measured recording interval rather than saving corrupt timing metadata.

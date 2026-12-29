@@ -1,6 +1,6 @@
-import {ButterSounds} from './sound-effects.mjs?v=1.7';
+import {ButterSounds} from './sound-effects.mjs?v=2.1';
 import {MascotAnimator} from './mascot-animation.mjs?v=1.9';
-import {ARCapture} from './capture.mjs?v=2.0';
+import {ARCapture} from './capture.mjs?v=2.1';
 import {artPose,cssPlane,smoothPose,predictPose} from './pose-geometry.mjs?v=1.9';
 const $=id=>document.getElementById(id);
 const stage=$('stage'),intro=$('welcome'),video=$('camera'),anchor=$('anchor'),mascot=$('mascot'),status=$('status'),scan=$('scan'),tap=$('tap');

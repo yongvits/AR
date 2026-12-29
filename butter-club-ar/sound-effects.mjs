@@ -20,8 +20,21 @@ export class ButterSounds {
   g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(gain,t+Math.min(.03,d*.2));g.gain.exponentialRampToValueAtTime(.0001,t+d);
   n.connect(filter);filter.connect(g);g.connect(this.bus);n.start(t);n.stop(t+d+.01)
  }
- play(kind){this.unlock();if(!this.ctx||!this.bus)return;try{
-  const now=this.ctx.currentTime;
+ beginRecording(start){this.take={start,events:[]}}
+ async finishRecording(duration){
+  const take=this.take;this.take=null;
+  const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  if(!Offline||!take)return null;
+  const rate=48000,ctx=new Offline(1,Math.max(1,Math.round(duration*rate)),rate),fx=new ButterSounds();
+  fx.ctx=ctx;fx.bus=ctx.createGain();fx.bus.gain.value=.72;fx.bus.connect(ctx.destination);
+  for(const event of take.events)if(event.time<duration)fx.playAt(event.kind,Math.max(0,event.time));
+  return ctx.startRendering();
+ }
+ play(kind){this.unlock();if(!this.ctx||!this.bus)return;
+  if(this.take)this.take.events.push({kind,time:(performance.now()-this.take.start)/1000});
+  this.playAt(kind,this.ctx.currentTime);
+ }
+ playAt(kind,now){try{
   if(kind==='toss'){
    // Elastic "boing": bounce up, then a pitch slide down, with a soft pop.
    this.tone(now,.16,220,760,.46,'triangle');this.tone(now+.13,.23,750,170,.40);this.puff(now,.09,1800,.16);
