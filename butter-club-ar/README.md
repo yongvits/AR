@@ -56,3 +56,10 @@ Requests up to 60 camera frames per second non-mandatorily. The recorder chooses
 - Both models use the original vector art, a thin die-cut plane with plain yellow reverse and no extruded thickness, separate blinking eyes with alternating left/right gaze, and 18-second baked loops (normal, dance, pastry toss/fall/fade/reappear, angry with steam, return to idle). No forced camera/mic permission or GPS from the landing.
 - Native placement/rotate/scale gestures are provided by the system viewer; custom tap reactions, sounds and the web recorder remain in Image Target AR/Animation Preview.
 - Physical device validation remains required; browser checks cover mobile layouts, fake camera tracking and native file loading/rendering.
+
+## v2.3.1 — stable native animation
+
+- Rebuilt both native models with a constant-scale body and head; no swapping, shrinking or stacking complete character poses. Separate expression patches, eyes, hands and bread are animated independently. Non-coplanar front/back separation is sub-millimetre, preserving the flat look.
+- Native captions use the same vector lettering and yellow/dark keyline as Scan AR, positioned above the original character. Idle, dance, toss, angry and heart phrases follow a 21-second baked timeline. Heart and star effects are included.
+- Body sways and jumps have slower, gentler timing while eyes blink and look left/right.
+- GLB and USDZ use the same timeline, and USDZ also sets explicit visibility for captions/effects/pastry opacity variants. Real iOS Quick Look verification of this correction remains pending; Android Scene Viewer link and GLB were checked in browser only.
