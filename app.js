@@ -26,20 +26,15 @@ class CanvasPortal {
       if(pp.every(v=>v.every(Number.isFinite)&&v[2]<1.2)){shape(pp);c.clip();}
     }
     layers.sort((a,b)=>xy(b,0,0)[2]-xy(a,0,0)[2]);
-    const tri=(src,p0,p1,p2,u0,v0,u1,v1,u2,v2)=>{
-      for(const pt of [p0,p1,p2])if(!pt.every(Number.isFinite)||Math.abs(pt[0])>w*40||Math.abs(pt[1])>h*40)return;
-      const du=u1-u0,dv=v1-v0,eu=u2-u0,ev=v2-v0,det=du*ev-dv*eu;if(!det)return;
-      const a=((p1[0]-p0[0])*ev-(p2[0]-p0[0])*dv)/det,b=((p1[1]-p0[1])*ev-(p2[1]-p0[1])*dv)/det;
-      const d=((p2[1]-p0[1])*du-(p1[1]-p0[1])*eu)/det,k=((p2[0]-p0[0])*du-(p1[0]-p0[0])*eu)/det;
-      const mx=(p0[0]+p1[0]+p2[0])/3,my=(p0[1]+p1[1]+p2[1])/3;
-      c.save();shape([p0,p1,p2].map(pt=>{let dx=pt[0]-mx,dy=pt[1]-my,m=Math.hypot(dx,dy)||1;return [pt[0]+.8*dx/m,pt[1]+.8*dy/m];}));c.clip();c.setTransform(a,b,k,d,p0[0]-a*u0-k*v0,p0[1]-b*u0-d*v0);c.drawImage(src,0,0);c.restore();
-    };
     for(const o of layers){
       const src=o.material.map.image,iw=src.width,ih=src.height,g=o.geometry.parameters;
       if(!iw||!ih)continue;
       const a=xy(o,-g.width/2,g.height/2),b=xy(o,g.width/2,g.height/2),d=xy(o,-g.width/2,-g.height/2),e=xy(o,g.width/2,-g.height/2);
       if([a,b,d,e].some(pt=>pt[2]>1.2))continue;
-      tri(src,a,b,e,0,0,iw,0,iw,ih);tri(src,a,e,d,0,0,iw,ih,0,ih);
+      // Seam-free affine fallback for devices without WebGL; camera remains visible.
+      if([a,b,d].every(pt=>pt.every(Number.isFinite))){
+        c.save();c.setTransform((b[0]-a[0])/iw,(b[1]-a[1])/iw,(d[0]-a[0])/ih,(d[1]-a[1])/ih,a[0],a[1]);c.drawImage(src,0,0);c.restore();
+      }
     }
     c.restore();
   }
@@ -123,7 +118,7 @@ try {
     ar=new WebARSession({host,renderer,camera,controls:{enabled:false},root,world,target:mamaOnly?"./mama-target.png":"./target.png",width:spec.width,series:mamaOnly?undefined:targetList,onSeriesTarget:id=>{if(chosen!==id){reset();mama?.setVisible(false);chosen=id;note("");}if(id==="mama")getMama();},
       onState:text=>{if(ar?.active)return;if(/Preparing/.test(text))status.textContent='กำลังเปิดกล้อง…';else if(/error|failed|requires|denied|unavailable/i.test(text))report(/denied/i.test(text)?'โปรดอนุญาตใช้กล้อง แล้วแตะเปิดกล้องอีกครั้ง':text);},
       onExit:()=>{reset();guide.hidden=false;root.visible=false;start.hidden=false;start.disabled=false;}});
-    if(!mamaOnly&&!demo){import('./cup-overlay.mjs?v=1.32').then(m=>m.createCupOverlay(host)).then(c=>{cupOverlay=c;renderer.cupOverlay=c;}).catch(e=>console.warn('Cup overlay unavailable',e));}
+    if(!mamaOnly&&!demo){import('./cup-overlay.mjs?v=record7').then(m=>m.createCupOverlay(host)).then(c=>{cupOverlay=c;renderer.cupOverlay=c;}).catch(e=>console.warn('Cup overlay unavailable',e));}
     const [,introReady] = await Promise.all([ar.ready,window.arIntroComplete]);if(mamaOnly)getMama();
     let opening=false;
     async function openCamera(){
@@ -150,6 +145,7 @@ try {
   }
   function tick(now){
     requestAnimationFrame(tick);
+    if(window.fhyCapture?.finalizing)return;
     const dt=Math.min(.1,Math.max(0,(now-last)*.001));last=now;
     if(ar?.active&&(ar.fhyHasCameraFrame||demo))guide.hidden=true;
     const found=!!(ar?.active&&root.visible), can=preview||(found&&chosen==='pleng');

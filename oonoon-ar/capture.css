@@ -1,0 +1,38 @@
+/* Compact camera controls; no capture UI in the saved pixels. */
+#stage:has(#capture-dock:not([hidden])) .hint{bottom:calc(136px + env(safe-area-inset-bottom));}
+#stage:has(#capture-dock:not([hidden])) #tap{bottom:calc(186px + env(safe-area-inset-bottom));}
+#capture-dock{position:absolute;left:50%;bottom:calc(31px + env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template-columns:57px 68px 57px;gap:8px;justify-items:center;align-items:center;z-index:5;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+#capture-dock[hidden],#rec-time[hidden],#capture-result[hidden]{display:none!important}
+#capture-dock button{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer;min-height:44px}
+#shutter{width:68px;height:68px;padding:5px;border-radius:50%;background:#10111a77;border:4px solid white;box-shadow:0 3px 12px #0006;grid-column:2}
+#shutter span{display:block;width:100%;height:100%;border-radius:50%;background:white;pointer-events:none}
+#record-video,#last-capture{background:#15171bba;color:white;border-radius:13px;min-width:52px;border:1px solid #ffffff6e;font-size:11px;letter-spacing:.2px;padding:0 6px;display:flex;align-items:center;justify-content:center;gap:4px}
+#record-video i{width:8px;height:8px;background:#ff4e5d;border-radius:50%;pointer-events:none}
+#record-video span{pointer-events:none}
+#capture-hint{grid-column:1/-1;text-align:center;font-size:10px;white-space:nowrap;padding:4px 10px;border-radius:16px;background:#10111ab0;color:#fff}
+#capture-dock.recording #shutter{border-color:#ff4a59}#capture-dock.recording #shutter span{border-radius:12px;background:#ff4a59;transform:scale(.6)}
+#rec-time{position:absolute;z-index:5;top:calc(max(60px,env(safe-area-inset-top) + 58px));left:50%;transform:translateX(-50%);background:#1c1515e0;color:#ff6370;padding:7px 15px;border-radius:20px;font-size:13px;font-weight:800}
+#capture-result{position:absolute;z-index:8;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));width:min(94vw,360px);transform:translateX(-50%);padding:12px;background:#171923f2;border-radius:18px;box-shadow:0 8px 28px #0008;color:#fff;text-align:center}
+.capture-actions{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px}
+.capture-actions button{background:#f3e5aa;border-radius:12px;color:#232638;min-height:44px;padding:8px 10px;font-size:13px;font-weight:800;touch-action:manipulation}
+.capture-actions #close-capture{background:#353744;color:white;font-size:20px;width:44px;padding:0}
+#capture-type{font-size:13px;font-weight:750}#capture-note{font-size:11px;margin-top:8px;color:#ded8bf}
+#capture-dock button:disabled{opacity:.5;cursor:default}
+#stage.flash::after{content:"";position:absolute;inset:0;background:white;pointer-events:none;z-index:9;animation:shutterFlash .23s ease-out forwards}
+@keyframes shutterFlash{from{opacity:.6}to{opacity:0}}
+#capture-dock [hidden],#capture-result [hidden]{display:none!important}
+
+/* Extra art-space prevents animated limbs, tossed pastry and hearts from being clipped. */
+#mascot{left:-160px;top:-148px;width:580px;height:680px;max-width:none;object-fit:fill;pointer-events:none}
+
+#capture-preview{display:block;width:100%;height:min(32dvh,260px);object-fit:contain;background:#111;border-radius:12px;margin:8px auto 0}#capture-preview[hidden]{display:none!important} #capture-result{max-height:75dvh;overflow:auto}
+
+body:has(.stage.live){overflow:hidden;background:#1a1410} .stage.live{position:fixed;inset:0;width:100%;height:100%;max-height:none;border:0;border-radius:0;z-index:50;margin:0}
+.stage.live .tag{top:calc(12px + env(safe-area-inset-top));left:auto;right:14px;background:#402f20c0;color:#fff5cc;max-width:76%;font-size:13px}
+.stage.live .hint{bottom:calc(136px + env(safe-area-inset-bottom));left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:88%;padding:7px 12px;font-size:12px}
+#back-live{position:absolute;top:calc(12px + env(safe-area-inset-top));left:14px;border-radius:50%;width:48px;height:48px;min-height:44px;background:#402f20bb;color:#fff;border:0;font-size:29px;z-index:6}
+#back-live[hidden],#credit-live[hidden]{display:none!important}
+#credit-live{position:absolute;bottom:calc(7px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font:10px system-ui;color:#fff2d2;text-shadow:0 1px 2px #000;pointer-events:none}
+#capture-result video{position:static!important;width:100%!important;height:min(32dvh,260px)!important;object-fit:contain!important}
+#capture-dock .recording{pointer-events:auto}
+#capture-dock button{border:1px solid #ffffff6e}

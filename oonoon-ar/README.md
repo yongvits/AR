@@ -1,0 +1,5 @@
+# OONOON standalone WebAR v1.0
+- Independent branded landing and camera-free animated preview, original marker detector, paired camera/tracking, mascot artwork and toy-sound effects from OONOON v1.33.
+- Image Target guide is the exact supplied logo crop on white, excluding old QR/instruction footer. Existing printed-card QR links to the unchanged combined AR root, which is not modified by this standalone folder.
+- Tap the shutter for JPEG; hold or REC for MP4. 720p portrait/landscape standard aspect, H.264/AAC, verified constant 30 FPS or 60 FPS when encoder and measured render cadence support it. Dropped rendering frames repeat the last image rather than compress playback time. Native fallback validates timing; if CFR cannot be proved, preview labels file accurately. No microphone, no interface overlays. Audio captured from original non-musical synth events.
+- Capture core is included under vendor/video, with source and license notices. Camera and capture data stay on-device.

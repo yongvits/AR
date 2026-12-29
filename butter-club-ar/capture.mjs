@@ -1,12 +1,13 @@
 import {ContinuousProjector} from './continuous-projector.mjs?v=2.1';
 import {CAPTION_W,CAPTION_H,CAPTION_TOP} from './brand-lettering.mjs?v=1.9';
-import {PAD_X,PAD_Y,PAD_BOTTOM,ART_RES} from './mascot-animation.mjs?v=1.9';
+import {PAD_X,PAD_Y,PAD_BOTTOM,ART_RES} from './mascot-animation.mjs?v=2.2';
 // Record the camera plus the exact projected animated mascot, never interface,
 // never microphone. Save via the iOS share menu or a normal file download.
 const $=id=>document.getElementById(id);
 const W=260,H=320,SW=W+PAD_X*2,SH=H+PAD_Y+PAD_BOTTOM;
 const readMatrix=style=>{try{return new DOMMatrix(style&&style!=='none'?style:undefined)}catch{return new DOMMatrix()}};
 const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const requestedFps=new URLSearchParams(location.search).get('fps');
 const safari=ios||(/Safari/.test(navigator.userAgent)&&!/Chrome|Chromium|Edg|OPR/.test(navigator.userAgent));
 function transformPoint(M,x,y){const p=M.transformPoint(new DOMPoint(x,y,0,1));return {x:p.x/p.w,y:p.y/p.w,w:p.w}}
 export class ARCapture{
@@ -17,10 +18,25 @@ export class ARCapture{
   this.sprite=document.createElement('canvas');this.sprite.width=Math.round(SW*ART_RES);this.sprite.height=Math.round(SH*ART_RES);this.spriteCtx=this.sprite.getContext('2d');
   try{this.projector=new ContinuousProjector()}catch(e){console.warn('Projector',e)}
   this.live=false;this.file=null;this.rec=null;this.finalizing=false;this.press=null;this.raf=0;this.recordStart=0;this.holdTimer=0;this.parts=[];this.lastDraw=0;this.fileInfo=null;this.previewUrl=null;this.preview=$("capture-preview");
+  this.cadence=[];this.lastRender=0;this.cameraRate=0;
   this.setup();
  }
- enable(live){if(live)this.editorPromise=import('./vendor/video/finalizer.js?v=2.1').catch(()=>null);this.live=live;this.dock.hidden=!live;this.result.hidden=true;this.closePreview();this.lastButton.hidden=!this.file;this.shutter.disabled=false;this.recButton.disabled=false;}
+ enable(live){this.cadence=[];this.lastRender=0;this.cameraRate=0;if(live)this.editorPromise=import('./vendor/video/finalizer.js?v=2.2').catch(()=>null);this.live=live;this.dock.hidden=!live;this.result.hidden=true;this.closePreview();this.lastButton.hidden=!this.file;this.shutter.disabled=false;this.recButton.disabled=false;}
  disable(){this.live=false;clearTimeout(this.holdTimer);this.press=null;if(this.rec)this.stop(true);this.dock.hidden=true;this.result.hidden=true;this.closePreview();}
+ // Measure actual live render callback cadence before recording, not the
+ // display's theoretical refresh rate. Respect measured camera capabilities.
+ observeRender(now){
+  if(!this.live||this.rec||this.finalizing||this.video.readyState<2)return;
+  const delta=now-this.lastRender;
+  if(this.lastRender&&delta>0){this.cadence.push(Math.min(500,delta));if(this.cadence.length>60)this.cadence.shift();}
+  this.lastRender=now;
+  const rate=this.video.srcObject?.getVideoTracks?.()[0]?.getSettings?.().frameRate;
+  if(Number.isFinite(rate)&&rate>0)this.cameraRate=rate;
+ }
+ desiredFps(){
+  if(requestedFps==='30')return 30;if(requestedFps==='60')return 60;
+  return this.cadence.length>=20&&this.cadence.reduce((a,b)=>a+b,0)/this.cadence.length<=20&&(this.cameraRate===0||this.cameraRate>=50)?60:30;
+ }
  setup(){
   const block=e=>{if(e.cancelable)e.preventDefault();e.stopPropagation();};
   for(const type of ['contextmenu','selectstart','dragstart','dblclick'])this.dock.addEventListener(type,block,{capture:true});
@@ -96,38 +112,38 @@ export class ARCapture{
   if(!this.live||this.rec||this.finalizing)return false;
   if(!this.setSize(true)||!this.composite()){this.message('Camera is not ready');return false;}
   this.sound?.unlock();
-  const token={cfr:true,ready:false,stopRequested:false};
-  this.rec=token;this.hint.textContent='Preparing 30 FPS…';
+  const token={cfr:true,ready:false,stopRequested:false,preferredFps:this.desiredFps()};
+  this.rec=token;this.hint.textContent='Preparing '+token.preferredFps+' FPS…';
   this.startCfr(token);return true;
  }
  async startCfr(token){
   try{
-   const editor=await (this.editorPromise||import('./vendor/video/finalizer.js?v=2.1'));
+   const editor=await (this.editorPromise||import('./vendor/video/finalizer.js?v=2.2'))||await import('./vendor/video/finalizer.js?v=2.2');
    if(this.rec!==token)return;
-   const cfr=await editor?.createCfrRecorder(this.output,!!this.sound?.ctx);
+   const cfr=await editor?.createCfrRecorder(this.output,!!this.sound?.ctx,token.preferredFps);
    if(this.rec!==token||!this.live){await cfr?.cancel();if(this.rec===token)this.rec=null;return}
    if(!cfr){this.rec=null;if(!token.stopRequested&&this.live)this.startNative();return}
-   token.recorder=cfr;token.ready=true;this.recordStart=performance.now();this.sound?.beginRecording(this.recordStart);
-   this.dock.classList.add('recording');this.timer.hidden=false;this.timer.textContent='● 0:00';this.recButton.querySelector('span').textContent='STOP';this.recButton.setAttribute('aria-label','Stop video recording');this.hint.textContent='Recording · 30 FPS';
-   this.composite();cfr.frame(0);
+   token.recorder=cfr;token.ready=true;token.renderedFrames=0;this.recordStart=performance.now();this.sound?.beginRecording(this.recordStart);
+   this.dock.classList.add('recording');this.timer.hidden=false;this.timer.textContent='● 0:00';this.recButton.querySelector('span').textContent='STOP';this.recButton.setAttribute('aria-label','Stop video recording');this.hint.textContent='Recording · '+cfr.fps+' FPS';
+   this.composite();cfr.frame(0);token.renderedFrames++;
    if(token.stopRequested){this.stop();return}
    const tick=t=>{if(this.rec!==token)return;const elapsed=Math.max(0,t-this.recordStart)/1000,s=Math.floor(elapsed);this.timer.textContent='● '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-    if(cfr.needsFrame(elapsed)){this.composite();cfr.frame(elapsed);}
+    if(cfr.needsFrame(elapsed)){if(this.composite()){cfr.frame(elapsed);token.renderedFrames++;}}
     if(s>=60){this.stop(true);return}this.raf=requestAnimationFrame(tick)};
    this.raf=requestAnimationFrame(tick);
-  }catch(e){console.warn('30 FPS setup',e);if(this.rec===token){this.rec=null;if(!token.stopRequested&&this.live)this.startNative();}}
+  }catch(e){console.warn('CFR setup',e);if(this.rec===token){this.rec=null;if(!token.stopRequested&&this.live)this.startNative();}}
  }
  async stopCfr(token){
   this.finalizing=true;this.rec=null;cancelAnimationFrame(this.raf);
   this.dock.classList.remove('recording');this.timer.hidden=true;this.recButton.querySelector('span').textContent='REC';
   this.recButton.setAttribute('aria-label','Start video recording');this.shutter.disabled=true;this.recButton.disabled=true;
   const duration=Math.min(60,Math.max(.1,(performance.now()-this.recordStart)/1000));
-  this.hint.textContent='Preparing 30 FPS MP4…';
+  this.hint.textContent='Preparing '+token.recorder.fps+' FPS MP4…';
   try{
-   const frames=Math.max(1,Math.round(duration*30)),audio=this.sound?.finishRecording(frames/30);
+   const fps=token.recorder.fps,frames=Math.max(1,Math.round(duration*fps)),audio=this.sound?.finishRecording(frames/fps);
    const info=await token.recorder.finish(frames,await audio);
-   this.hold(info.blob,'video/mp4',info);
-  }catch(e){console.warn('30 FPS finalization',e);await token.recorder.cancel();this.message('Recording could not be finalized. Please try again.');}
+   this.hold(info.blob,'video/mp4',{...info,sourceFps:Math.min(fps,Math.round(token.renderedFrames/duration))});
+  }catch(e){console.warn('CFR finalization',e);await token.recorder.cancel();this.message('Recording could not be finalized. Please try again.');}
   finally{this.finalizing=false;this.shutter.disabled=false;this.recButton.disabled=false;if(this.file)this.hint.textContent='Tap for photo · Hold for video';}
  }
  startNative(){
@@ -159,14 +175,14 @@ export class ARCapture{
     // Native recording may yield fMP4, VP9, or Opus even for a .mp4 MIME.
     // Validate, copy/convert as needed into a normal fast-start AVC/AAC MP4.
     try{
-     const editor=await import('./vendor/video/finalizer.js?v=2.1');
+     const editor=await import('./vendor/video/finalizer.js?v=2.2');
      const info=await editor.finalizeVideo(blob,p=>{this.hint.textContent='Preparing MP4… '+Math.round(p*100)+'%'},this.recordDuration);
      this.hold(info.blob,'video/mp4',info);
     }catch(err){
      console.warn('MP4 normalization',err);
      // Keep the original media; never rename WebM or advertise a fallback
      // codec as a confirmed Photos-compatible H.264/AAC file.
-     const editor=await import('./vendor/video/finalizer.js?v=2.1').catch(()=>null);
+     const editor=await import('./vendor/video/finalizer.js?v=2.2').catch(()=>null);
      const info=editor?await editor.inspectRecording(blob).catch(()=>null):null;
      if(!info||info.duration<=.1||!Number.isFinite(info.duration)||Math.abs(info.duration-this.recordDuration)>Math.max(.3,this.recordDuration*.12))throw Error('Recording duration could not be verified');
      this.hold(blob,mp4?'video/mp4':'video/webm',{...info,compatible:false,original:true});
@@ -204,7 +220,7 @@ export class ARCapture{
   const f=this.file,isVideo=f.type.startsWith('video/'),info=this.fileInfo,compatible=!isVideo||info?.compatible===true;
   $('capture-type').textContent=isVideo?'Video ready':'Photo ready';$('save-capture').hidden=!navigator.share;$('save-capture').textContent=ios&&compatible?'Save to Photos':'Share file';
   if(isVideo){this.previewUrl=URL.createObjectURL(f);this.preview.src=this.previewUrl;this.preview.hidden=false;this.preview.playsInline=true;this.preview.preload='metadata';}
-  this.note.textContent=isVideo?(compatible?'MP4 · H.264'+(info.audioCodec?' + AAC':'')+' · '+info.width+'×'+info.height+(info.fps?' · '+info.fps+' FPS':' · Variable FPS')+' · '+info.duration.toFixed(1)+' s':'Original '+(f.type==='video/webm'?'WebM':'MP4')+' · Photos compatibility not guaranteed. Use Download.'):'';
+  this.note.textContent=isVideo?(compatible?'MP4 · H.264'+(info.audioCodec?' + AAC':'')+' · '+info.width+'×'+info.height+(info.fps?' · '+info.fps+' FPS':' · Variable FPS')+' · '+info.duration.toFixed(1)+' s'+(info.sourceFps?' · Render ~'+info.sourceFps+' FPS':''):'Original '+(f.type==='video/webm'?'WebM':'MP4')+' · Photos compatibility not guaranteed. Use Download.'):'';
   this.dock.hidden=true;this.result.hidden=false;
  }
 

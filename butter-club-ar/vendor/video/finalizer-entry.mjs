@@ -29,40 +29,45 @@ export async function finalizeVideo(blob,onProgress,expected){
 }
 export async function inspectRecording(blob){const i=await inspect(blob);i.input.dispose?.();return {width:i.width,height:i.height,duration:i.duration,videoCodec:i.videoCodec,audioCodec:i.audioCodec,compatible:i.videoCodec==='avc'&&(!i.audio||i.audioCodec==='aac')};}
 
-// The recorder writes an independent 30 Hz clock, not Safari MediaRecorder's
+// The recorder writes an independent 30/60 Hz clock, not Safari MediaRecorder's
 // capture-stream timescale. Late frames repeat the previous image instead of
-// speeding up the recording. One actual elapsed second is exactly 30 samples.
-export async function createCfrRecorder(canvas,includeAudio){
+// speeding up the recording. One actual elapsed second is exactly the selected number of samples.
+export async function createCfrRecorder(canvas,includeAudio,preferredFps=30){
  if(typeof VideoEncoder!=='function'||typeof VideoFrame!=='function')return null;
- const base={width:canvas.width,height:canvas.height,bitrate:4800000,framerate:30,latencyMode:'realtime',avc:{format:'avc'}};
- let config=null;
- for(const codec of ['avc1.42E01F','avc1.42001F','avc1.4D401F','avc1.64001F']){
-  try{const result=await VideoEncoder.isConfigSupported({...base,codec});if(result.supported){config=result.config;break}}catch{}
+ let config=null,fps=preferredFps>=60?60:30;
+ for(const rate of (fps===60?[60,30]:[30])){
+  const base={width:canvas.width,height:canvas.height,bitrate:rate===60?6500000:4800000,framerate:rate,latencyMode:'realtime',avc:{format:'avc'}};
+  const level=rate===60?'28':'1F';
+  for(const codec of ['avc1.42E0'+level,'avc1.4200'+level,'avc1.4D40'+level,'avc1.6400'+level]){
+   try{const result=await VideoEncoder.isConfigSupported({...base,codec});if(result.supported){config=result.config;fps=rate;break}}catch{}
+  }
+  if(config)break;
  }
  if(!config)return null;
  const output=new Output({format:new Mp4OutputFormat({fastStart:'in-memory'}),target:new BufferTarget()});
- const video=new EncodedVideoPacketSource('avc');output.addVideoTrack(video,{frameRate:30});
+ const video=new EncodedVideoPacketSource('avc');output.addVideoTrack(video,{frameRate:fps});
  let audio=null;
  if(includeAudio&&(globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext)){audio=new AudioBufferSource({codec:'aac',bitrate:128000});output.addAudioTrack(audio);}
  await output.start();
  let index=0,previous=null,closed=false,failure=null,chain=Promise.resolve(),written=0;
  const encoder=new VideoEncoder({output(chunk,meta){
-  const packet=EncodedPacket.fromEncodedChunk(chunk).clone({duration:1/30});
+  const packet=EncodedPacket.fromEncodedChunk(chunk).clone({duration:1/fps});
   chain=chain.then(()=>video.add(packet,meta)).then(()=>{written++}).catch(e=>{failure=e});
  },error(e){failure=e}});
  try{encoder.configure(config)}catch(e){await output.cancel();throw e}
  function check(){if(failure)throw failure;if(closed)throw Error('Recorder is closed')}
  function encode(image){
-  check();const stamp=Math.round(index*1000000/30),end=Math.round((index+1)*1000000/30);
+  check();const stamp=Math.round(index*1000000/fps),end=Math.round((index+1)*1000000/fps);
   const frame=new VideoFrame(image,{timestamp:stamp,duration:end-stamp});
-  try{encoder.encode(frame,{keyFrame:index%60===0})}finally{frame.close()}
+  try{encoder.encode(frame,{keyFrame:index%(2*fps)===0})}finally{frame.close()}
   index++;
  }
  const api={
-  needsFrame(t){return !failure&&!closed&&Math.floor(t*30+1e-6)>=index&&encoder.encodeQueueSize<8},
+  fps,
+  needsFrame(t){return !failure&&!closed&&Math.floor(t*fps+1e-6)>=index&&encoder.encodeQueueSize<8},
   frame(t){
    if(closed||failure)return;
-   const target=Math.min(1799,Math.max(0,Math.floor(t*30+1e-6)));
+   const target=Math.min(60*fps-1,Math.max(0,Math.floor(t*fps+1e-6)));
    if(index>target)return;
    try{
     if(!previous)previous=new VideoFrame(canvas,{timestamp:0});
@@ -71,7 +76,7 @@ export async function createCfrRecorder(canvas,includeAudio){
    }catch(e){failure=e}
   },
   async finish(frames,audioBuffer){
-   check();frames=Math.max(index,Math.min(1800,frames)); // include frames already captured before Stop
+   check();frames=Math.max(index,Math.min(60*fps,frames)); // include frames already captured before Stop
    if(!previous)previous=new VideoFrame(canvas,{timestamp:0});
    while(index<frames){if(encoder.encodeQueueSize>=8)await encoder.flush();encode(previous)}
    await encoder.flush();check();encoder.close();previous.close();previous=null;
@@ -84,10 +89,10 @@ export async function createCfrRecorder(canvas,includeAudio){
    const blob=new Blob([output.target.buffer],{type:'video/mp4'}),info=await inspect(blob);
    try{
     let n=0,minimum=Infinity,maximum=0;const sink=new EncodedPacketSink(info.video);
-    for await(const packet of sink.packets(undefined,undefined,{metadataOnly:true})){n++;minimum=Math.min(minimum,packet.timestamp);maximum=Math.max(maximum,packet.timestamp+packet.duration);if(!Number.isFinite(packet.timestamp)||Math.abs(packet.duration-1/30)>.0005)throw Error('Non-30 FPS sample duration');}
+    for await(const packet of sink.packets(undefined,undefined,{metadataOnly:true})){n++;minimum=Math.min(minimum,packet.timestamp);maximum=Math.max(maximum,packet.timestamp+packet.duration);if(!Number.isFinite(packet.timestamp)||Math.abs(packet.duration-1/fps)>.0005)throw Error('Unexpected FPS sample duration');}
     const headerDuration=await info.input.getDurationFromMetadata(),headerVideoDuration=await info.video.getDurationFromMetadata();
-    if((headerDuration!=null&&Math.abs(headerDuration-frames/30)>.08)||(headerVideoDuration!=null&&Math.abs(headerVideoDuration-frames/30)>.02)||n!==frames||Math.abs(minimum)>.002||Math.abs(maximum-frames/30)>.02||Math.abs(info.duration-frames/30)>.08||info.videoCodec!=='avc'||(audio&&info.audioCodec!=='aac')||info.width!==canvas.width||info.height!==canvas.height)throw Error('Final duration or frame count verification failed');
-    return {blob,compatible:true,videoCodec:'H.264',audioCodec:audio?'AAC':null,width:info.width,height:info.height,duration:frames/30,fps:30};
+    if((headerDuration!=null&&Math.abs(headerDuration-frames/fps)>.08)||(headerVideoDuration!=null&&Math.abs(headerVideoDuration-frames/fps)>.02)||n!==frames||Math.abs(minimum)>.002||Math.abs(maximum-frames/fps)>.02||Math.abs(info.duration-frames/fps)>.08||info.videoCodec!=='avc'||(audio&&info.audioCodec!=='aac')||info.width!==canvas.width||info.height!==canvas.height)throw Error('Final duration or frame count verification failed');
+    return {blob,compatible:true,videoCodec:'H.264',audioCodec:audio?'AAC':null,width:info.width,height:info.height,duration:frames/fps,fps};
    }finally{info.input.dispose?.()}
   },
   async cancel(){if(closed)return;closed=true;try{encoder.close()}catch{}previous?.close();previous=null;try{await output.cancel()}catch{}}

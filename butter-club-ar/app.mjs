@@ -1,12 +1,14 @@
 import {ButterSounds} from './sound-effects.mjs?v=2.1';
-import {MascotAnimator} from './mascot-animation.mjs?v=1.9';
-import {ARCapture} from './capture.mjs?v=2.1';
+import {MascotAnimator} from './mascot-animation.mjs?v=2.2';
+import {ARCapture} from './capture.mjs?v=2.2';
 import {artPose,cssPlane,smoothPose,predictPose} from './pose-geometry.mjs?v=1.9';
 const $=id=>document.getElementById(id);
 const stage=$('stage'),intro=$('welcome'),video=$('camera'),anchor=$('anchor'),mascot=$('mascot'),status=$('status'),scan=$('scan'),tap=$('tap');
 const animator=new MascotAnimator(mascot,$('greeting'));animator.load.catch(e=>console.warn('mascot layers',e));
 const sound=new ButterSounds();
 const capture=new ARCapture({stage,video,anchor,mascot,figure:$('figure'),greeting:$('greeting'),sound});
+animator.paused=()=>capture.finalizing;
+animator.renderRate=()=>capture.rec?.recorder?.fps||(preview?30:capture.desiredFps());
 const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
 let lastPlaceTime=0,lastVideoTime=-1,poseSample=null,previousSample=null;
 let worker,ready=false,busy=false,stream=null,live=false,preview=false,session=0,lastSend=0,lastSeen=0,lastPose=null,shown=null,targetId=-1,raf=0,frameSize=null,previewId=0,clickCount=0,clickTime=0;
@@ -45,6 +47,8 @@ function place(p,t){
 function tick(t){
  if(!live)return;
  if(preview){raf=requestAnimationFrame(tick);return;}
+ if(capture.finalizing){raf=requestAnimationFrame(tick);return;}
+ capture.observeRender(t);
  if(video.readyState>=2&&ready&&!busy&&video.currentTime!==lastVideoTime&&t-lastSend>=(lastPose?19:55)){
   let vw=video.videoWidth,vh=video.videoHeight;
   let f=540/Math.max(1,Math.min(vw,vh)),w=Math.min(720,Math.round(vw*f)),h=Math.min(960,Math.round(vh*f));
@@ -69,7 +73,7 @@ async function start(){
  sound.unlock();enter(false);const token=session;
  try{
   if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera unavailable: HTTPS required');
-  const result=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}}});
+  const result=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960},frameRate:{ideal:new URLSearchParams(location.search).get('fps')==='30'?30:60,max:60}}});
   if(token!==session||!live||preview){result.getTracks().forEach(t=>t.stop());return;}
   stream=result;lastVideoTime=-1;video.srcObject=stream;await video.play();status.textContent='กำลังเตรียม Image Target...';await init();
   if(token===session&&live)raf=requestAnimationFrame(tick);

@@ -3,19 +3,27 @@
   const host = document.getElementById('view');
   if (!host) return;
   const targetFPS=30, minRecordMs=500;
+  const requestedFps=new URLSearchParams(location.search).get('fps');
+  let cadence=[],lastRender=0,cameraRate=0;
+  function desiredFps(){if(requestedFps==='30')return 30;if(requestedFps==='60')return 60;return cadence.length>=20&&cadence.reduce((a,b)=>a+b,0)/cadence.length<=20&&(cameraRate===0||cameraRate>=50)?60:30;}
+  const base=new URL('./',document.currentScript.src);
+  const loadEditor=()=>import(new URL('capture-core-v21/finalizer.js?v=21',base));
+  const loadPcm=()=>import(new URL('pcm-capture.mjs?v=21',base));
+  let editorPromise,pcmPromise;
+  function prepare(){editorPromise ||= loadEditor();pcmPromise ||= loadPcm();}
   const captureName=home.dataset?.captureName || 'Mushroom-AR';
   const layer = document.createElement('section');
   layer.className='fhy-capture'; layer.hidden=true; layer.setAttribute('aria-label','AR capture');
-  layer.innerHTML='<p class="fhy-rec-time" hidden></p><div class="fhy-capture-dock" hidden><button class="fhy-shutter" type="button" aria-label="Tap for photo. Hold to record."><span></span></button><button class="fhy-video" type="button" aria-label="Start video recording"><i aria-hidden="true"></i><span>REC</span></button><button class="fhy-last" type="button" hidden>Last capture</button><p class="fhy-capture-hint">Tap for photo · Hold to record</p></div><div class="fhy-capture-result" hidden><button class="fhy-save" type="button">Save to Photos</button><button class="fhy-dismiss" type="button" aria-label="Close save prompt">×</button><span class="fhy-result-label" role="status" hidden></span></div>';
+  layer.innerHTML='<p class="fhy-rec-time" hidden></p><div class="fhy-capture-dock" hidden><button class="fhy-shutter" type="button" aria-label="Tap for photo. Hold to record."><span></span></button><button class="fhy-video" type="button" aria-label="Start video recording"><i aria-hidden="true"></i><span>REC</span></button><button class="fhy-last" type="button" hidden>Last capture</button><p class="fhy-capture-hint">Tap for photo · Hold to record</p></div><div class="fhy-capture-result" hidden><video class="fhy-video-preview" hidden playsinline controls preload="metadata"></video><button class="fhy-save" type="button">Save to Photos</button><button class="fhy-download" type="button">Download</button><button class="fhy-dismiss" type="button" aria-label="Close save prompt">×</button><span class="fhy-result-label" role="status" hidden></span></div>';
   document.body.append(layer);
   const $ = (s) => layer.querySelector(s);
   const dock=$('.fhy-capture-dock'),shutter=$('.fhy-shutter'),hint=$('.fhy-capture-hint'),timer=$('.fhy-rec-time');
   const result=$('.fhy-capture-result'),label=$('.fhy-result-label'),save=$('.fhy-save');
-  const last=$('.fhy-last'),videoButton=$('.fhy-video');
+  const last=$('.fhy-last'),videoButton=$('.fhy-video'),preview=$('.fhy-video-preview'),download=$('.fhy-download');
   const ua=navigator.userAgent||'';
   const ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const safari=ios||(/Safari/.test(ua)&&!/Chrome|Chromium|Edg|OPR/.test(ua));
-  let audio=null, music=null, musicElement=null, musicDestination=null, cameraLive=false;
+  let audio=null, music=null, musicElement=null, musicDestination=null,musicGain=null, cameraLive=false;
   // Same-origin effect audio only. No microphone request and no capture of other tabs.
   function audioDestination(){
     if(audio&&!musicDestination)musicDestination=audio.createMediaStreamDestination?.() || null;
@@ -32,10 +40,11 @@
       source.connect(gain);gain.connect(audio.destination);
       const update=()=>{gain.gain.value=element.muted?0:element.volume;};
       update();element.addEventListener('volumechange',update);music=source;musicElement=element;
-      gain.connect(musicDestination);
+      gain.connect(musicDestination);musicGain=gain;
     }catch{}
   }
   function unlockAudio(){
+    prepare();
     window.fhyCupSound?.unlock();
     try{
       const Audio=window.AudioContext||window.webkitAudioContext;
@@ -59,10 +68,10 @@
   }
   const output=document.createElement('canvas'),ctx=output.getContext('2d',{alpha:false});
   const photoHint='Tap for photo · Hold to record';
-  let hideTimer,holdTimer,press=null,pending='',work=false,file=null,rec=null,stream=null,parts=[],startTime=0,lastFrame=-Infinity,finalizing=false,aspect=0,toastTimer=0,stopTimer=0,finishTimer=0,queuedStop=false;
+  let hideTimer,holdTimer,press=null,pending='',work=false,file=null,rec=null,stream=null,parts=[],startTime=0,lastFrame=-Infinity,finalizing=false,aspect=0,toastTimer=0,stopTimer=0,finishTimer=0,queuedStop=false,fileInfo=null,previewUrl=null,recordDuration=0,pcm=null;
 
   const live=()=>cameraLive&&!document.hidden;
-  const videoSupported=()=>typeof output.captureStream==='function'&&typeof MediaRecorder==='function';
+  const videoSupported=()=>typeof VideoEncoder==='function'||(typeof output.captureStream==='function'&&typeof MediaRecorder==='function');
   function reveal(){
     if(!live()||!result.hidden||rec||finalizing)return;
     layer.hidden=false;dock.hidden=false;
@@ -76,6 +85,7 @@
     label.textContent=message;label.hidden=!message;
   }
   function closeSave(){
+    preview.pause();preview.removeAttribute('src');preview.load();preview.hidden=true;if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}
     result.hidden=true;dock.hidden=true;
     saveNote('');
   }
@@ -84,11 +94,15 @@
     const supported=typeof navigator.share==='function';
     const webm=file.type==='video/webm';
     save.hidden=!supported;
-    save.textContent=ios&&!webm?'Save to Photos':'Share file';
-    saveNote(supported&&(ios&&!webm||!ios)?'':supported?'This video format may not save to Photos.':'Open this page in Safari on iPhone to save to Photos.');
+    const video=file.type.startsWith('video'),compatible=!video||fileInfo?.compatible;
+    save.textContent=ios&&compatible?'Save to Photos':'Share file';
+    if(video){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(file);preview.src=previewUrl;preview.hidden=false;}
+    const info=fileInfo;
+    saveNote(video?(compatible?'MP4 · H.264'+(info.audioCodec?' + AAC':'')+' · '+info.width+'×'+info.height+(info.fps?' · '+info.fps+' FPS':' · Variable FPS')+' · '+info.duration.toFixed(1)+' s'+(info.renderFps?' · render ~'+info.renderFps+' FPS':''):'Original video · Photos compatibility not guaranteed'):(!supported?'Download or open in Safari to save.':''));
     layer.hidden=false;dock.hidden=true;result.hidden=false;
   }
-  function holdCapture(blob){
+  function holdCapture(blob,info=null){
+    fileInfo=info;
     const mime=blob.type.split(';')[0]||'video/mp4';
     const ext=mime==='image/png'?'png':mime==='image/jpeg'?'jpg':mime==='video/webm'?'webm':'mp4';
     const name=captureName+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext;
@@ -108,7 +122,8 @@
       if(file===capture)closeSave();
     }catch(e){if(file===capture&&e.name!=='AbortError')saveNote('Could not open the save menu. Tap again to retry.');}
   });
-  last.addEventListener('click',()=>{
+  download.addEventListener('click',()=>{if(!file)return;const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);});
+  last.addEventListener('click' ,()=>{
     if(!file||!live()||press||pending||work||rec||finalizing)return;
     clearTimeout(hideTimer);showSave();
   });
@@ -121,72 +136,78 @@
     videoButton.lastElementChild.textContent=on?'STOP':'REC';
     if(on){timer.textContent='0:00';dock.hidden=false;layer.hidden=false;}
   }
+  function getAppStreams(){
+    const streams=[];window.fhyCupSound?.unlock();const cup=window.fhyCupSound?.stream;if(cup)streams.push(cup);
+    const music=audioDestination()?.stream;if(music)streams.push(music);return streams;
+  }
   function stopRecording(force=false){
     if(!rec)return;
-    if(!force){
-      const remaining=minRecordMs-(performance.now()-startTime);
-      if(remaining>0){clearTimeout(stopTimer);stopTimer=setTimeout(()=>stopRecording(true),remaining);return;}
-    }
-    clearTimeout(stopTimer);
-    const active=rec;rec=null;finalizing=true;queuedStop=false;
+    if(rec.preparing){rec.stopRequested=true;return;}
+    const elapsed=performance.now()-startTime;
+    if(!force&&elapsed<minRecordMs){clearTimeout(stopTimer);stopTimer=setTimeout(()=>stopRecording(true),minRecordMs-elapsed);return;}
+    clearTimeout(stopTimer);const active=rec;rec=null;finalizing=true;queuedStop=false;recordDuration=Math.min(30,Math.max(.1,elapsed/1000));
     updateRecording(false);if(!document.hidden)cue('stop');
-    // A broken encoder must not leave the capture UI stuck forever.
-    finishTimer=setTimeout(()=>active.onstop(),3000);
-    if(active.state!=='inactive'){try{active.stop();}catch{active.onstop();}}
+    hint.hidden=false;hint.textContent='Preparing MP4…';dock.hidden=false;
+    if(active.cfr){finishCfr(active);return;}
+    // Only real encoder completion may deliver a clip.
+    finishTimer=setTimeout(()=>{if(finalizing)toast('Still finishing video…');},4000);
+    try{if(active.state!=='inactive')active.stop();}catch(e){console.warn(e);stream?.getTracks().forEach(t=>t.stop());stream=null;finalizing=false;toast('Could not finish recording.');}
+  }
+  async function finishCfr(active){
+    try{
+      const fps=active.cfr.fps,frames=Math.max(1,Math.round(recordDuration*fps)),duration=frames/fps,buffer=pcm?.finish(duration)||null;pcm=null;
+      const cup=await window.fhyCupSound?.finishRecording?.(duration);
+      if(buffer&&cup){for(let j=0;j<buffer.numberOfChannels;j++){const out=buffer.getChannelData(j),src=cup.getChannelData(Math.min(j,cup.numberOfChannels-1)),ratio=cup.sampleRate/buffer.sampleRate;for(let i=0;i<out.length;i++){const x=i*ratio,k=Math.floor(x);if(k<src.length)out[i]=Math.max(-1,Math.min(1,out[i]+src[k]*(1-(x-k))+(src[k+1]||0)*(x-k)));}}}
+
+      const info=await active.cfr.finish(frames,buffer||cup);info.renderFps=Math.min(fps,Math.round((active.rendered||1)/duration));
+      holdCapture(info.blob,info);
+    }catch(e){console.warn('Capture finalization',e);pcm?.cancel();pcm=null;await active.cfr.cancel();toast('Recording could not be finalized. Try again.');}
+    finally{finalizing=false;hint.textContent=photoHint;}
   }
   function startRecording(now){
     if(!videoSupported()){toast('Open in Safari to record video.');return false;}
-    const formats=withAudio=>safari
-      ? ['video/mp4',withAudio?'video/mp4;codecs="avc1.42001f,mp4a.40.2"':'video/mp4;codecs="avc1.42001f"','']
-      : [withAudio?'video/webm;codecs=vp8,opus':'video/webm;codecs=vp8','video/webm','video/mp4',''];
-    try{
-      stream=output.captureStream(targetFPS);
-      if(!stream.getVideoTracks().some(t=>t.readyState!=='ended'))throw Error('No canvas video track');
-      let chosen, track=null;
+    const token={preparing:true,stopRequested:false};rec=token;aspect=host.clientWidth/host.clientHeight;
+    updateRecording(true);timer.textContent='Preparing…';cue('start');prepare();
+    (async()=>{
       try{
-        // Record the synthetic cup sound without a microphone. Preserve the
-        // legacy music path for other scenes, and fall back to silent video.
-        window.fhyCupSound?.unlock();
-        const cupTrack=window.fhyCupSound?.stream?.getAudioTracks()[0];
-        if(cupTrack){track=cupTrack.clone();stream.addTrack(track);}
-        else if(music&&musicElement&&!musicElement.paused&&!musicElement.muted&&audio?.state==='running'){
-          track=musicDestination?.stream.getAudioTracks()[0]?.clone() || null;
-          if(track){if(stream.addTrack)stream.addTrack(track);else{track.stop();track=null;}}
-        }
-      }catch{track?.stop();track=null;}
-      const tryRecord=withAudio=>{
-        for(const type of formats(withAudio)){
-          if(type&&MediaRecorder.isTypeSupported&&!MediaRecorder.isTypeSupported(type))continue;
-          try{
-            const recorder=new MediaRecorder(stream,type?{mimeType:type}:undefined);
-            recorder.start();return recorder;
-          }catch{}
-        }
-        return null;
-      };
-      chosen=tryRecord(!!track);
-      if(!chosen&&track){stream.removeTrack(track);track.stop();chosen=tryRecord(false);}
-      if(!chosen)throw Error('Recorder not supported');
-      const recordingStream=stream;
-      let finished=false;
-      rec=chosen;parts=[];startTime=now;lastFrame=now;aspect=host.clientWidth/host.clientHeight;
-      chosen.ondataavailable=e=>{if(!finished&&e.data?.size)parts.push(e.data);};
-      chosen.onerror=()=>{if(rec===chosen)stopRecording(true);};
-      chosen.onstop=()=>{
-        if(finished)return;
-        finished=true;clearTimeout(finishTimer);clearTimeout(stopTimer);
-        if(rec===chosen){rec=null;updateRecording(false);}
-        recordingStream.getTracks().forEach(t=>t.stop());stream=null;finalizing=false;queuedStop=false;
-        const mime=parts.find(b=>/^video\//i.test(b.type))?.type||chosen.mimeType||(safari?'video/mp4':'video/webm');
-        const blob=new Blob(parts,{type:mime});parts=[];
-        if(blob.size>0)holdCapture(blob);else toast('No video was recorded. Tap REC and try again.');
-      };
-      updateRecording(true);cue('start');return true;
-    }catch{
-      stream?.getTracks().forEach(t=>t.stop());stream=null;rec=null;queuedStop=false;
-      toast('Could not start video. Try opening this link in Safari.');
-      return false;
-    }
+        const [editor,pm]=await Promise.all([editorPromise,pcmPromise]);
+        if(rec!==token)return;
+        if(!live()){rec=null;updateRecording(false);return;}
+        const includeAudio=!!(audio&&audio.state==='running'&&audio.createScriptProcessor);
+        const cfr=await editor.createCfrRecorder(output,includeAudio,desiredFps());
+        if(rec!==token||!live()){await cfr?.cancel();if(rec===token){rec=null;updateRecording(false);}return;}
+        if(!cfr){rec=null;if(startNativeRecording()&&token.stopRequested)stopRecording();return;}
+        token.cfr=cfr;token.preparing=false;startTime=performance.now();lastFrame=-Infinity;
+        if(includeAudio)pcm=pm.makePcmCapture(audio,()=>musicGain?[musicGain]:[]);
+        window.fhyCupSound?.beginRecording?.(startTime);
+        if(includeAudio&&!pcm)throw Error('Audio capture unavailable');
+        cfr.frame(0);token.rendered=1;timer.textContent='0:00';
+        if(token.stopRequested)stopRecording();
+      }catch(e){console.warn('30 FPS setup',e);await token.cfr?.cancel();pcm?.cancel();pcm=null;if(rec===token){rec=null;if(startNativeRecording()&&token.stopRequested)stopRecording();}}
+    })();return true;
+  }
+  function startNativeRecording(){
+    try{
+      stream=output.captureStream(targetFPS);const tracks=getAppStreams().map(s=>s.getAudioTracks()[0]).filter(Boolean);
+      // Native fallback preserves one active app audio track (same behaviour as earlier versions).
+      const track=tracks[0]?.clone();if(track)stream.addTrack(track);
+      const formats=track?['video/mp4;codecs="avc1.42E01F,mp4a.40.2"','video/mp4;codecs="avc1.42001f,mp4a.40.2"','video/mp4;codecs="avc1,opus"','video/mp4','video/webm;codecs="vp8,opus"','video/webm']:['video/mp4;codecs="avc1.42001f"','video/mp4','video/webm;codecs="vp8"','video/webm'];
+      let chosen;for(const type of formats){if(MediaRecorder.isTypeSupported&&!MediaRecorder.isTypeSupported(type))continue;try{const r=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:4800000,audioBitsPerSecond:128000});r.start();chosen=r;break}catch{}}
+      if(!chosen)throw Error('Recorder unsupported');
+      const recordingStream=stream;let finished=false;rec=chosen;parts=[];startTime=performance.now();lastFrame=-Infinity;recordDuration=0;
+      chosen.ondataavailable=e=>{if(!finished&&e.data?.size)parts.push(e.data)};
+      chosen.onerror=()=>{if(rec===chosen)stopRecording(true)};
+      chosen.onstop=async()=>{
+       if(finished)return;finished=true;clearTimeout(finishTimer);clearTimeout(stopTimer);
+       if(rec===chosen){rec=null;updateRecording(false);}
+       recordingStream.getTracks().forEach(t=>t.stop());stream=null;finalizing=true;queuedStop=false;
+       const duration=recordDuration||Math.min(30,(performance.now()-startTime)/1000);
+       const blob=new Blob(parts,{type:parts[0]?.type||chosen.mimeType});parts=[];
+       try{const editor=await editorPromise;const info=await editor.finalizeVideo(blob,p=>{hint.textContent='Preparing MP4… '+Math.round(p*100)+'%'},duration);holdCapture(info.blob,info);}
+       catch(e){console.warn('Native capture rejected',e);toast('Recording could not be verified. Please try again.');}
+       finally{finalizing=false;hint.textContent=photoHint;}
+      };updateRecording(true);return true;
+    }catch(e){console.warn(e);stream?.getTracks().forEach(t=>t.stop());stream=null;rec=null;queuedStop=false;updateRecording(false);toast('Could not start video. Open in Safari.');return false;}
   }
   function takePhoto(){
     work=true;
@@ -200,20 +221,22 @@
     if(ar.frameLock?!ar.fhyHasCameraFrame:!bg?.videoWidth)return false;
     if(!bg||!(bg.width||bg.videoWidth)||!(bg.height||bg.videoHeight))return false;
     if(!rec){
+      const video=pending==='video'||pending==='video-toggle';
       const factor=Math.min(2,1280/Math.max(box.width,box.height));
       const even=x=>Math.max(2,2*Math.round(x/2));
-      const width=even(box.width*factor),height=even(box.height*factor);
+      const portrait=box.height>=box.width;
+      const width=video?(portrait?720:1280):even(box.width*factor),height=video?(portrait?1280:720):even(box.height*factor);
       if(output.width!==width||output.height!==height){output.width=width;output.height=height;}
     }
-    const sx=output.width/box.width,sy=output.height/box.height;
+    const sx=Math.min(output.width/box.width,output.height/box.height),sy=sx,ox=(output.width-box.width*sx)/2,oy=(output.height-box.height*sy)/2;
     function draw(source){
       const r=source.getBoundingClientRect();
-      if(r.width>0&&r.height>0)ctx.drawImage(source,(r.left-box.left)*sx,(r.top-box.top)*sy,r.width*sx,r.height*sy);
+      if(r.width>0&&r.height>0)ctx.drawImage(source,(r.left-box.left)*sx+ox,(r.top-box.top)*sy+oy,r.width*sx,r.height*sy);
     }
     ctx.fillStyle='#000';ctx.fillRect(0,0,output.width,output.height);
     if(renderer.cupOverlay?.active&&!renderer.cupOverlay.cameraCanvas.hidden){
       draw(renderer.cupOverlay.cameraCanvas);draw(renderer.cupOverlay.canvas);
-    }else{if(!renderer.software)draw(bg);draw(top);}
+    }else{draw(bg);draw(top);}
     return true;
   }
   host.addEventListener('click',()=>{if(live()){unlockAudio();reveal();}});
@@ -328,18 +351,24 @@
   window.addEventListener('pagehide',()=>{stopRecording(true);});
   window.fhyCapture={
     bindAudio,
+    get finalizing(){return finalizing;},
     frame(ar,renderer,now){
       const ready=!!(ar?.active&&ar.mode==='camera'&&(ar.frameLock?ar.fhyHasCameraFrame:ar.video?.videoWidth));
       const first=ready&&!cameraLive;cameraLive=ready;
       if(first&&!document.hidden)reveal();
       if(!live()){
         if(rec)stopRecording(true);
-        clearTimeout(holdTimer);press=null;pending='';queuedStop=false;dock.hidden=true;
+        cadence=[];lastRender=0;cameraRate=0;clearTimeout(holdTimer);press=null;pending='';queuedStop=false;dock.hidden=true;
         return;
       }
+      const delta=now-lastRender;if(lastRender&&delta>0&&delta<1000){cadence.push(delta);if(cadence.length>60)cadence.shift();}lastRender=now;
+      const measured=ar.video?.srcObject?.getVideoTracks?.()[0]?.getSettings?.().frameRate;
+      if(Number.isFinite(measured)&&measured>0)cameraRate=measured;
       if(!pending&&!rec)return;
+      if(rec?.preparing)return;
       if(rec&&(now-startTime>=30000||Math.abs(host.clientWidth/host.clientHeight-aspect)>.22)){stopRecording(true);return;}
-      if(rec&&now-lastFrame<32)return;
+      if(rec?.cfr&&!rec.cfr.needsFrame((now-startTime)/1000))return;
+      if(rec&&!rec.cfr&&now-lastFrame<32)return;
       try {
         if(!composite(ar,renderer))return;
         if(pending==='photo'){pending='';takePhoto();}
@@ -349,8 +378,9 @@
           pending='';queuedStop=false;
           if(allowed&&startRecording(now)&&stopAfterStart)stopRecording();
         }
-        if(rec){
-          lastFrame=now; // captureStream(30) sends painted frames without optional requestFrame().
+        if(rec&&!rec.preparing){
+          lastFrame=now;
+          if(rec.cfr){pcm?.sync();rec.cfr.frame(Math.max(0,(now-startTime)/1000));rec.rendered++;}
 
           const seconds=Math.floor((now-startTime)/1000);timer.textContent='0:'+String(seconds).padStart(2,'0');
         }

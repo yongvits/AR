@@ -93,7 +93,7 @@ async function loadModel(config){
 export class MascotAnimator{
  constructor(canvas,text){this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:true});this.text=text;this.models=[];this.id=1;this.acting=null;this.index=0;this.taps=[];this.tapPulse=-Infinity;this.active=false;this.raf=0;this.last=0;this.canvas.width=Math.round((W+PAD_X*2)*ART_RES);this.canvas.height=Math.round((H+PAD_Y+PAD_BOTTOM)*ART_RES);this.load=Promise.all(configs.map(loadModel)).then(m=>{this.models=m;this.ready=true;this.caption('HAVE A','BUTTER DAY!');this.draw(performance.now())});}
  setTarget(id){if(id!==this.id){this.id=id;this.acting=null;this.index=0;this.taps=[];this.caption('HAVE A','BUTTER DAY!')}this.start();}
- start(){if(this.active)return;this.active=true;const loop=t=>{if(!this.active)return;if(t-this.last>=28){this.draw(t);this.last=t;}this.raf=requestAnimationFrame(loop);};this.raf=requestAnimationFrame(loop);}
+ start(){if(this.active)return;this.active=true;const loop=t=>{if(!this.active)return;const fps=this.renderRate?.()||30,interval=fps>=60?15:28;if(!this.paused?.()&&t-this.last>=interval){this.draw(t);this.last=t;}this.raf=requestAnimationFrame(loop);};this.raf=requestAnimationFrame(loop);}
  stop(){this.active=false;cancelAnimationFrame(this.raf);this.acting=null;this.taps=[];this.tapPulse=-Infinity;}
  caption(a,b){setBrandCaption(this.text,a,b)}
  action(){if(!this.ready)return '';const now=performance.now();this.tapPulse=now;this.taps=this.taps.filter(t=>now-t<900);this.taps.push(now);

@@ -16,19 +16,11 @@ export function makePlaneRenderer(){
   texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
   gl.clearColor(0,0,0,0);
  }catch{gl=null;}
- // Canvas fallback uses a small tiled affine approximation when hardware
- // WebGL is unavailable; still follows the full perspective quadrilateral.
+ // Single continuous affine fallback: no internal clip edges or wireframe.
  function fallback(ctx,src,H,margin,logicalW,logicalH){
-  for(let j=0;j<8;j++)for(let i=0;i<6;i++){
-   const x=i*logicalW/6,y=j*logicalH/8,x1=(i+1)*logicalW/6,y1=(j+1)*logicalH/8;
-   for(const tri of [[[x,y],[x1,y],[x,y1]],[[x1,y1],[x,y1],[x1,y]]]){
-    const a=tri[0],b=tri[1],d=tri[2],A=project(H,a[0]-margin,a[1]-margin),B=project(H,b[0]-margin,b[1]-margin),D=project(H,d[0]-margin,d[1]-margin);
-    const bx=b[0]-a[0],by=b[1]-a[1],dx=d[0]-a[0],dy=d[1]-a[1],det=bx*dy-by*dx;
-    if(!det)continue;const xx=((B.x-A.x)*dy-(D.x-A.x)*by)/det,xy=((D.x-A.x)*bx-(B.x-A.x)*dx)/det,yx=((B.y-A.y)*dy-(D.y-A.y)*by)/det,yy=((D.y-A.y)*bx-(B.y-A.y)*dx)/det;
-    ctx.save();ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);ctx.lineTo(D.x,D.y);ctx.closePath();ctx.clip();
-    ctx.transform(xx,yx,xy,yy,A.x-xx*a[0]-xy*a[1],A.y-yx*a[0]-yy*a[1]);ctx.drawImage(src,0,0,logicalW,logicalH);ctx.restore();
-   }
-  }
+  const A=project(H,-margin,-margin),B=project(H,logicalW-margin,-margin),D=project(H,-margin,logicalH-margin);
+  if(![A,B,D].every(p=>Number.isFinite(p.x+p.y)))return;
+  ctx.save();ctx.transform((B.x-A.x)/logicalW,(B.y-A.y)/logicalW,(D.x-A.x)/logicalH,(D.y-A.y)/logicalH,A.x,A.y);ctx.drawImage(src,0,0,logicalW,logicalH);ctx.restore();
  }
  function draw(ctx,src,H,w,h,margin,logicalW,logicalH){
   if(!gl||gl.isContextLost()){fallback(ctx,src,H,margin,logicalW,logicalH);return;}
