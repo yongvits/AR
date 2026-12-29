@@ -9,3 +9,7 @@
 - v1.2: native World AR menu (iOS Quick Look USDZ / Android ARCore Scene Viewer GLB), exact original sticker art, 16-second baked blink/smile/soybean rise/angry-steam cycle. Native touch supports placement/scale/rotation; browser tap reactions remain in Image Target mode. Camera background is always drawn as a cover-cropped canvas, including before target lock; no scanning guide.
 
 - v1.3: English-only interface (brand artwork unchanged), refreshed white landing, and eight-stage warm pink/red face blush in both native AR models matching the scanner expression, and plain solid yellow backing without mirrored graphics; original 16-second cycle, tracker, capture, and borderless camera preserved.
+
+## v1.4 — viewport-filling responsive menu
+
+The English white/yellow landing scales to the available dynamic viewport and safe-area insets. Portrait phones and tablets distribute sections vertically; wide devices use a two-column brand-and-controls layout. All camera, capture, tracking, interaction and native USDZ/GLB files remain unchanged from v1.3.

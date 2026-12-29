@@ -4,7 +4,7 @@
 <meta property="og:site_name" content="Mushroom AR">
 <meta property="og:title" content="OONOON · Mushroom AR">
 <meta property="og:description" content="Scan the soy milk logo and meet OONOON in augmented reality.">
-<meta property="og:url" content="https://yongvits.github.io/AR/oonoon-ar/?v=1.3">
+<meta property="og:url" content="https://yongvits.github.io/AR/oonoon-ar/?v=1.4">
 <meta property="og:image" content="https://yongvits.github.io/AR/oonoon-ar/share-oonoon-v133.jpg">
 <meta property="og:image:secure_url" content="https://yongvits.github.io/AR/oonoon-ar/share-oonoon-v133.jpg">
 <meta property="og:image:type" content="image/jpeg">
@@ -109,19 +109,139 @@ header{margin-bottom:9px;padding-bottom:10px}
 @media(max-height:720px){main{padding:13px 18px}.hero-card{padding-bottom:12px}.hero-mascot{height:110px}.target-card{margin-bottom:12px}.target-card img{height:75px;width:66px}.welcome-button,.world-link{min-height:49px;margin:6px 0}.foot{margin-top:10px;padding-top:8px}}
 @media(max-width:360px){main{padding-inline:16px}.hero-card h1{font-size:28px}}
 
+
+/* v1.4: full-viewport responsive landing; AR camera and record stay untouched. */
+main{width:100%;max-width:none;margin:0;padding:0}
+#welcome{
+ --edge:clamp(15px,3.4vw,45px);--gap:clamp(9px,1.65dvh,20px);
+ width:100%;min-height:100vh;min-height:100dvh;box-sizing:border-box;
+ display:flex;flex-direction:column;gap:var(--gap);
+ padding:max(clamp(12px,2dvh,25px),env(safe-area-inset-top))
+         max(var(--edge),env(safe-area-inset-right))
+         max(clamp(14px,2dvh,26px),env(safe-area-inset-bottom))
+         max(var(--edge),env(safe-area-inset-left));
+}
+#welcome header{margin:0;padding:0 0 clamp(9px,1.4dvh,17px);min-height:clamp(33px,5dvh,54px);gap:10px;flex:0 0 auto}
+#welcome .name{font-size:clamp(11px,3vw,19px);letter-spacing:.12em}
+#welcome .pill{font-size:clamp(10px,2.65vw,15px);padding:6px 12px;white-space:nowrap;background:#fff9e3;color:#725915;border:1px solid #ebdfb5}
+#welcome .hero-card{
+ flex:1.45 0 auto;min-height:clamp(168px,29dvh,350px);display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:clamp(6px,1.1dvh,15px);padding:clamp(5px,1.5dvh,16px) 0;margin:0;text-align:center;
+}
+#welcome .hero-mascot{width:clamp(126px,45vw,320px);height:clamp(112px,24dvh,295px);object-fit:contain;margin:0;display:block}
+#welcome .eyebrow{font-size:clamp(8px,2.35vw,14px);letter-spacing:.17em;margin:0 0 5px}
+#welcome .hero-card h1{font-size:clamp(27px,7.2vw,53px);line-height:1.05;margin:0;font-weight:900;letter-spacing:-.04em}
+#welcome .hero-card p{font-size:clamp(12px,3.15vw,21px);margin:.6em 0 0;line-height:1.35}
+#welcome .menu-section{display:flex;flex-direction:column;min-width:0;gap:clamp(6px,1.1dvh,14px)}
+#welcome .target-section{flex:.85 0 auto}
+#welcome .action-section{flex:1 0 auto}
+#welcome .section-label{font-size:clamp(10px,2.7vw,17px);letter-spacing:.13em;margin:0 0 1px 2px;line-height:1.2}
+#welcome .target-card{flex:1 0 auto;min-height:clamp(88px,14dvh,170px);padding:clamp(10px,2.5vw,23px);margin:0;border-radius:clamp(15px,3.5vw,27px);gap:clamp(13px,3vw,25px)}
+#welcome .target-card a{flex-shrink:0}
+#welcome .target-card img{width:clamp(58px,17vw,130px);height:clamp(66px,11dvh,150px);object-fit:contain}
+#welcome .target-card strong{font-size:clamp(13px,3.5vw,23px);line-height:1.2}
+#welcome .target-card p{font-size:clamp(11px,2.95vw,18px);margin:.35em 0;line-height:1.35}
+#welcome .target-card small{font-size:clamp(10px,2.65vw,15px)}
+#welcome .welcome-button,#welcome .world-link{flex:1 0 auto;margin:0;width:100%;min-height:clamp(47px,7.7dvh,86px);padding:clamp(8px,1.4dvh,16px) clamp(12px,3.5vw,27px);border-radius:clamp(13px,3.1vw,20px);font-size:clamp(15px,3.9vw,25px);grid-template-columns:clamp(26px,6.5vw,42px) minmax(0,1fr) clamp(16px,4vw,22px);gap:clamp(8px,2.5vw,16px);box-sizing:border-box}
+#welcome .welcome-button svg{width:clamp(22px,5.7vw,34px);height:clamp(22px,5.7vw,34px)}
+#welcome .world-link img{width:clamp(28px,6.5vw,42px);height:clamp(28px,6.5vw,42px)}
+#welcome #camera-message,#welcome #world-support{margin:0;font-size:clamp(11px,2.8vw,17px)}
+#welcome .foot{flex:0 0 auto;margin:0;border-top:1px solid #efede7;padding-top:clamp(7px,1.1dvh,13px);font-size:clamp(11px,2.8vw,17px);line-height:1.45}
+#welcome .foot span{font-size:clamp(10px,2.5vw,15px);margin-top:2px}
+@media (orientation:landscape) and (min-width:640px), (min-width:1100px){
+ #welcome{display:grid;--edge:clamp(18px,3vw,54px);--gap:clamp(10px,1.8dvh,23px);
+ grid-template-columns:minmax(0,40%) minmax(0,1fr);grid-template-rows:auto minmax(min-content,.9fr) minmax(min-content,1.1fr) auto;
+ grid-template-areas:"top top" "hero target" "hero actions" "foot foot";column-gap:clamp(22px,3.5vw,55px);align-content:stretch}
+ #welcome header{grid-area:top}
+ #welcome .hero-card{grid-area:hero;min-height:0;border:1px solid #f0e8cf;border-radius:clamp(18px,3vw,30px);padding:clamp(14px,3vw,35px);gap:clamp(10px,2dvh,23px)}
+ #welcome .hero-mascot{width:min(90%,310px);height:clamp(105px,29dvh,280px)}
+ #welcome .hero-card h1{font-size:clamp(25px,4vw,49px)}
+ #welcome .hero-card p{font-size:clamp(12px,1.65vw,20px)}
+ #welcome .eyebrow{font-size:clamp(9px,1.25vw,14px)}
+ #welcome .target-section{grid-area:target}
+ #welcome .action-section{grid-area:actions}
+ #welcome .foot{grid-area:foot}
+ #welcome .section-label{font-size:clamp(10px,1.45vw,17px)}
+ #welcome .target-card{min-height:clamp(80px,14dvh,180px);padding:clamp(9px,1.75vw,22px)}
+ #welcome .target-card strong{font-size:clamp(14px,1.9vw,23px)}
+ #welcome .target-card p,#welcome .target-card small{font-size:clamp(11px,1.4vw,17px)}
+ #welcome .welcome-button,#welcome .world-link{min-height:clamp(44px,8dvh,80px);font-size:clamp(14px,2vw,25px)}
+ #welcome .foot{font-size:clamp(11px,1.4vw,17px)}#welcome .foot span{font-size:clamp(10px,1.25vw,15px)}
+}
+@media (orientation:portrait) and (max-height:650px){
+ #welcome{--gap:8px;padding-block:max(9px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-bottom))}
+ #welcome header{min-height:27px;padding-bottom:7px}
+ #welcome .hero-card{min-height:132px;padding:0;gap:4px}
+ #welcome .hero-mascot{height:clamp(84px,17dvh,111px)}
+ #welcome .hero-card h1{font-size:clamp(24px,6.8vw,30px)}
+ #welcome .hero-card p{font-size:11px;margin-top:4px}
+ #welcome .eyebrow{font-size:8px;margin-bottom:4px}
+ #welcome .menu-section{gap:5px}
+ #welcome .target-card{min-height:72px;padding:7px;gap:10px}
+ #welcome .target-card img{height:53px;width:52px}
+ #welcome .welcome-button,#welcome .world-link{min-height:44px;padding-block:6px;font-size:14px}
+ #welcome .foot{font-size:10px;padding-top:5px}#welcome .foot span{font-size:9px}
+}
+@media (orientation:landscape) and (min-width:640px) and (max-height:560px){
+ #welcome{--edge:clamp(10px,2vw,20px);--gap:7px;column-gap:15px;grid-template-columns:minmax(0,34%) minmax(0,1fr);grid-template-rows:auto auto minmax(min-content,1fr) auto;padding-block:max(7px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-bottom))}
+ #welcome header{min-height:24px;padding-bottom:5px}
+ #welcome .name{font-size:12px}#welcome .pill{font-size:10px;padding:3px 8px}
+ #welcome .hero-card{padding:9px;gap:8px;border-radius:15px}
+ #welcome .hero-mascot{height:clamp(95px,27dvh,142px)}
+ #welcome .hero-card h1{font-size:clamp(23px,3.1vw,30px)}
+ #welcome .hero-card p{font-size:11px;margin-top:5px}
+ #welcome .eyebrow{font-size:8px;margin-bottom:4px}
+ #welcome .menu-section{gap:4px}
+ #welcome .section-label{font-size:10px}
+ #welcome .target-card{min-height:62px;padding:6px 10px;gap:10px;border-radius:12px}
+ #welcome .target-card img{height:46px;width:44px}
+ #welcome .target-card strong{font-size:12px}#welcome .target-card p,#welcome .target-card small{font-size:10px;line-height:1.2;margin:2px 0}
+ #welcome .welcome-button,#welcome .world-link{min-height:43px;font-size:14px;padding:5px 10px;border-radius:11px;grid-template-columns:24px 1fr 16px;gap:8px}
+ #welcome .welcome-button svg,#welcome .world-link img{width:22px;height:22px}
+ #welcome .foot{font-size:9px;line-height:1.22;padding-top:4px}#welcome .foot span{font-size:9px}
+}
+@supports not (height:100dvh){#welcome{min-height:100vh;gap:14px}}
+
+
+/* Match the Butter menu's efficient side-by-side hero on portrait screens.
+   White surfaces retain OONOON's own clean brand, not Butter's colors. */
+@media (orientation:portrait){
+ #welcome{--gap:clamp(9px,1.5dvh,18px)}
+ #welcome .hero-card{
+   display:grid;grid-template-columns:minmax(95px,38%) minmax(0,1fr);align-items:center;justify-content:stretch;
+   text-align:left;gap:clamp(11px,3vw,30px);padding:clamp(10px,2.5vw,27px);
+   min-height:clamp(140px,21dvh,260px);border:1px solid #f0e8cf;border-radius:clamp(15px,3.5vw,27px);
+ }
+ #welcome .hero-mascot{width:100%;max-width:290px;height:auto;max-height:clamp(120px,23dvh,280px);aspect-ratio:1/1;justify-self:center}
+ #welcome .hero-card h1{font-size:clamp(25px,6.8vw,53px);line-height:1.06}
+ #welcome .hero-card p{font-size:clamp(12px,3vw,21px)}
+ #welcome .hero-card .eyebrow{font-size:clamp(8px,2.3vw,14px)}
+ #welcome .target-card{padding:clamp(8px,2vw,20px)}
+ #welcome .welcome-button,#welcome .world-link{min-height:clamp(45px,7.1dvh,80px);padding-block:clamp(6px,1.2dvh,12px)}
+}
+@media (orientation:portrait) and (max-height:650px){
+ #welcome{--gap:8px}
+ #welcome .hero-card{min-height:112px;grid-template-columns:minmax(86px,35%) minmax(0,1fr);gap:9px;padding:8px}
+ #welcome .hero-mascot{max-height:104px}
+ #welcome .hero-card h1{font-size:clamp(23px,6.8vw,28px)}
+ #welcome .hero-card p{font-size:11px}
+ #welcome .target-card{padding:7px}
+ #welcome .welcome-button,#welcome .world-link{min-height:44px;padding-block:6px;font-size:14px}
+}
+
 </style>
-<main><section id="welcome"><header><span class="name">MUSHROOM STUDIO</span><span class="pill">AR v1.3</span></header>
-<div class="hero-card"><img class="hero-mascot" src="./mascot-art.webp" alt="OONOON mascot"><div class="eyebrow">A LITTLE MAGIC IN EVERY CUP</div><h1>Meet OONOON</h1><p>Bring your favourite soy milk mascot to life.</p></div>
-<div class="section-label">IMAGE TARGET</div>
+<main><section id="welcome"><header><span class="name">MUSHROOM STUDIO</span><span class="pill">AR v1.4</span></header>
+<div class="hero-card"><img class="hero-mascot" src="./mascot-art.webp" alt="OONOON mascot"><div class="hero-copy"><div class="eyebrow">A LITTLE MAGIC IN EVERY CUP</div><h1>Meet OONOON</h1><p>Bring your favourite soy milk mascot to life.</p></div></div>
+<section class="menu-section target-section" aria-label="Image target"><div class="section-label">IMAGE TARGET</div>
 <div class="target-card"><a href="./guide-target.png?v=1.3" target="_blank" rel="noopener" aria-label="Enlarge image target"><img src="./guide-target.png?v=1.3" alt="Yellow OONOON image target"></a><div><strong>Find the yellow logo</strong><p>On your cup or card. Keep the entire logo visible.</p><small>Tap image to enlarge</small></div></div>
-<div class="section-label actions-label">CHOOSE YOUR EXPERIENCE</div>
+</section><section class="menu-section action-section" aria-label="Choose your experience"><div class="section-label actions-label">CHOOSE YOUR EXPERIENCE</div>
 <p id="camera-message" role="status"></p>
 <button class="primary welcome-button" id="camera"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="14" r="4"/></svg><span class="action-label">Scan Logo / Start AR</span></button>
 <button class="welcome-button" id="replay"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="m10 8 6 4-6 4Z"/></svg><span class="action-label">Animation Preview</span></button>
 <a id="world-ar" class="world-link" href="#world-support" aria-label="World AR"><img src="./oonoon-icon.png" alt=""></a>
-<p id="world-support" role="status" hidden></p><footer class="foot"><strong>Created by Mushroom Studio Co., Ltd.</strong><span>Camera opens only when you choose it.</span></footer></section>
+<p id="world-support" role="status" hidden></p></section><footer class="foot"><strong>Created by Mushroom Studio Co., Ltd.</strong><span>Camera opens only when you choose it.</span></footer></section>
 <section class="stage" id="stage" tabindex="0" hidden aria-label="Animation preview. Drag to rotate, tap to smile."><video id="video" autoplay playsinline muted></video><canvas id="art"></canvas><button type="button" id="reset-view" hidden>Reset view</button><div class="tag" id="status" aria-live="polite">Animation preview</div><div class="hint" id="hint">Drag to rotate · Tap to smile</div><button id="back-live" type="button" aria-label="Back" hidden>‹</button><div id="capture-dock" hidden aria-label="AR capture"><button id="record-video" type="button" aria-label="Start video recording"><i></i><span>REC</span></button><button id="shutter" type="button" aria-label="Tap to take photo, hold to record"><span></span></button><button id="last-capture" type="button" hidden>Last</button><div id="capture-hint">Tap for photo · Hold for video</div></div>
  <div id="rec-time" hidden role="status">● 0:00</div>
  <div id="capture-result" hidden role="dialog" aria-label="Save capture"><div id="capture-type"></div><video id="capture-preview" hidden controls playsinline preload="metadata"></video><div class="capture-actions"><button id="save-capture">Save to Photos</button><button id="download-capture">Download</button><button id="close-capture" aria-label="Close save prompt">×</button></div><div id="capture-note"></div></div>
- <div id="credit-live" hidden>MUSHROOM STUDIO · OONOON AR v1.3</div></section>
+ <div id="credit-live" hidden>MUSHROOM STUDIO · OONOON AR v1.4</div></section>
 </main><script type="module" src="./world-ar.mjs?v=1.3"></script><script type="module" src="./app.mjs?v=1.3"></script></html>
