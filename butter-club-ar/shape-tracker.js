@@ -6,8 +6,19 @@ function smallMask(data,w,h,mode){
  for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){
   let n=0,sum=0;for(let yy=Math.floor(y*s);yy<Math.min(h,(y+1)*s);yy+=step)for(let xx=Math.floor(x*s);xx<Math.min(w,(x+1)*s);xx+=step){
    const i=(yy*w+xx)*4,r=data[i],g=data[i+1],b=data[i+2];
-   sum+=Number(mode===1?g>100&&g-r>6&&g-b>4&&g<1.48*r:r>85&&g>75&&g/r>.81&&g-b>16);n++;
+   sum+=mode===4?(.299*r+.587*g+.114*b)/255:Number(mode===1?g>100&&g-r>6&&g-b>4&&g<1.48*r:mode===3?r>105&&r>g*1.025&&g-b>25&&r-b>45:mode===2?g>85&&r/g>.91&&r/g<1.18&&r-b>24&&g-b>24:r>85&&g>75&&g/r>.81&&g-b>16);n++;
   }a[y*dw+x]=sum/Math.max(1,n);
+ }
+ if(mode===4){
+  const base=new Float32Array((dw+1)*(dh+1));
+  for(let y=0;y<dh;y++){let row=0;for(let x=0;x<dw;x++){row+=a[y*dw+x];base[(y+1)*(dw+1)+x+1]=base[y*(dw+1)+x+1]+row}}
+  const out=new Float32Array(a.length),stride=dw+1;
+  function avg(x,y,r){const l=Math.max(0,x-r),t=Math.max(0,y-r),rr=Math.min(dw,x+r+1),b=Math.min(dh,y+r+1);return (base[b*stride+rr]-base[t*stride+rr]-base[b*stride+l]+base[t*stride+l])/((rr-l)*(b-t))}
+  for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){
+   const v=a[y*dw+x],local=Math.min(avg(x,y,5),avg(x,y,11)),diff=v-local;
+   out[y*dw+x]=Math.max(0,Math.min(1,(diff-.025)/.085));
+  }
+  a.set(out);
  }
  const integ=new Float32Array((dw+1)*(dh+1));
  for(let y=0;y<dh;y++){let row=0;for(let x=0;x<dw;x++){row+=a[y*dw+x];integ[(y+1)*(dw+1)+x+1]=integ[y*(dw+1)+x+1]+row}}
@@ -29,12 +40,12 @@ function calc(m,t,p,coarse){
  const dice=agree/Math.max(1,total),recall=hit/Math.max(1,positive),clutter=bg/Math.max(1,negative);
  return {dice,recall,clutter,score:dice-.13*clutter+.035*p.w/dw};
 }
-function scan(data,w,h){
+function scan(data,w,h,fast=false,contrast=false){
  let candidates=[];
- for(let mode=0;mode<2;mode++){
+ for(const mode of (contrast?[4]:fast?[3,1]:[0,1,2,3])){
   const m=smallMask(data,w,h,mode);
   for(const t of scope.BUTTER_SHAPES){
-   if(mode===0&&t.name.startsWith('green'))continue;
+   if((fast||contrast)&&!(t.regional||t.name==='front'||t.name==='greenmascot4'||t.name==='mascot'))continue; if(mode===0&&t.name.startsWith('green'))continue; if((mode===2||mode===3)&&t.name.startsWith('green'))continue;
    const dens=t.grid.reduce((a,b)=>a+b,0)/(W*H);
    for(let ww=26;ww<m.dw*.99;ww*=1.19)for(const k of [.86,1,1.16]){
     const hh=ww/t.ratio*k;if(hh>m.dh*.74)continue;
@@ -49,29 +60,44 @@ function scan(data,w,h){
   }
  }
  candidates.sort((a,b)=>b.score-a.score);let best=null;
- const chosen=[];
- for(const v of candidates){if(chosen.some(p=>p.t===v.t&&p.m===v.m&&Math.hypot(p.x-v.x,p.y-v.y)<v.w*.14))continue;chosen.push(v);if(chosen.length>=16)break}
+ const chosen=[],counts=[0,0];
+ for(const v of candidates){if(counts[v.t.id]>=16||chosen.some(p=>p.t===v.t&&p.m===v.m&&Math.hypot(p.x-v.x,p.y-v.y)<v.w*.14))continue;chosen.push(v);counts[v.t.id]++;if(counts.every(n=>n>=16))break}
  for(const c of chosen){const {m,t}=c;let p={...c,...calc(m,t,c,false)};
   for(const step of [1,.5,.25])for(const key of ['x','y','w','h','ang']){
    let delta=(key==='ang'?.11:key==='x'||key==='w'?p.w*.065:p.h*.065)*step;
    let result=p;for(const dir of [-1,1]){const q={...p,[key]:p[key]+dir*delta};if(q.w<16||q.h<14)continue;Object.assign(q,calc(m,t,q,false));if(q.score>result.score)result=q}p=result;
   }
-  if(p.dice>(t.id===1?.61:.70)&&p.recall>(t.id===1?.43:.60)&&p.clutter<.32&&(!best||p.score>best.score))best=p;
+  if(p.dice>(m.mode===4?(t.id===1?.70:.80):t.regional?.79:t.id===1?.61:.74)&&p.recall>(t.id===1?.43:.60)&&p.clutter<.32&&(!best||p.score>best.score))best=p;
  }
  return best?pose(best):null;
+}
+function getNorm(t){return t.norm||(t.id===0?[.05,.255,.95,.975]:[0,0,1,1])}
+function projectedSeed(pose,w,h){
+ const seed=pose.seed;if(!seed)return null;const t=scope.BUTTER_SHAPES.find(v=>v.name===seed.name);if(!t)return null;
+ const n=getNorm(t),[tw,th]=t.id===0?[420,359]:[393,480],H=pose.H,scale=w/120;
+ const pr=(x,y)=>{let z=H[6]*x+H[7]*y+H[8];return {x:(H[0]*x+H[1]*y+H[2])/z/scale,y:(H[3]*x+H[4]*y+H[5])/z/scale}};
+ const a=pr(n[0]*tw,n[1]*th),b=pr(n[2]*tw,n[1]*th),c=pr(n[2]*tw,n[3]*th),d=pr(n[0]*tw,n[3]*th);
+ return {...seed,x:(a.x+b.x+c.x+d.x)/4,y:(a.y+b.y+c.y+d.y)/4,w:(Math.hypot(b.x-a.x,b.y-a.y)+Math.hypot(c.x-d.x,c.y-d.y))/2,h:(Math.hypot(d.x-a.x,d.y-a.y)+Math.hypot(c.x-b.x,c.y-b.y))/2,ang:Math.atan2(b.y-a.y+c.y-d.y,b.x-a.x+c.x-d.x)};
+}
+function confirm(data,w,h,pose){
+ const seed=projectedSeed(pose,w,h);if(!seed)return null;
+ const t=scope.BUTTER_SHAPES.find(v=>v.name===seed.name),m=smallMask(data,w,h,seed.mode);
+ const q=calc(m,t,seed,false);
+ if(q.dice<(t.id===1?.49:.59)||q.recall<(t.id===1?.36:.48)||q.clutter>.38)return null;
+ return {...q,seed};
 }
 function pose(best){
  const {t,m}=best,ss=m.s;let width=best.w*ss,height=best.h*ss;
  let x=best.x*ss,y=best.y*ss,ang=best.ang;
- if(t.id===0){width*=1.11;height*=1.39;y-=best.h*ss*.16;}
- const [tw,th]=t.id===0?[420,359]:[393,480];
- const co=Math.cos(ang),si=Math.sin(ang),a=co*width/tw,b=-si*height/th,d=si*width/tw,e=co*height/th;
- const Hm=[a,b,x-a*tw*.5-b*th*.5,d,e,y-d*tw*.5-e*th*.5,0,0,1];
+ const [tw,th]=t.id===0?[420,359]:[393,480],norm=getNorm(t);
+ const rw=(norm[2]-norm[0])*tw,rh=(norm[3]-norm[1])*th,cx=(norm[0]+norm[2])*tw*.5,cy=(norm[1]+norm[3])*th*.5;
+ const co=Math.cos(ang),si=Math.sin(ang),a=co*width/rw,b=-si*height/rh,d=si*width/rw,e=co*height/rh;
+ const Hm=[a,b,x-a*cx-b*cy,d,e,y-d*cx-e*cy,0,0,1];
  return {id:t.id,H:Hm,confidence:best.dice,dice:best.dice,inliers:0,mode:'INK_SHAPE',shape:t.name,score:best.score,seed:{name:t.name,mode:m.mode,x:best.x,y:best.y,w:best.w,h:best.h,ang:best.ang}};
 }
 function track(data,w,h,old){
  if(!old?.seed)return null;
- const seed=old.seed,t=scope.BUTTER_SHAPES.find(v=>v.name===seed.name);if(!t)return null;
+ const seed=projectedSeed(old,w,h)||old.seed,t=scope.BUTTER_SHAPES.find(v=>v.name===seed.name);if(!t)return null;
  const m=smallMask(data,w,h,seed.mode);let best=null;
  for(const dx of [-.14,-.07,0,.07,.14])for(const dy of [-.14,-.07,0,.07,.14])for(const sc of [.9,1,1.1]){
   const p={...seed,x:seed.x+dx*seed.w,y:seed.y+dy*seed.h,w:seed.w*sc,h:seed.h*sc};
@@ -85,5 +111,5 @@ function track(data,w,h,old){
  if(p.dice<(t.id===1?.57:.66)||p.recall<(t.id===1?.40:.55)||p.clutter>.33)return null;
  return pose({...p,t,m});
 }
-scope.ButterShape={scan,track,smallMask,calc};
+scope.ButterShape={scan,track,confirm,projectedSeed,smallMask,calc};
 })(self);
