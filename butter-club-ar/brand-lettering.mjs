@@ -39,3 +39,5 @@ export function setBrandCaption(element,a,b){
  }else drawWords(x,lines.map(l=>l.replaceAll('’',"'")));
 }
 export const CAPTION_W=W,CAPTION_H=H,CAPTION_TOP=324;
+
+export function drawBrandMark(ctx,ch,x,y,height){const g=glyphs[ch]||glyphs["!"];ctx.save();ctx.translate(x,y);ctx.scale(height/100,height/100);ctx.fillStyle=lettering.ink;ctx.fill(paths[ch]||(paths[ch]=new Path2D(g[1])),"evenodd");ctx.restore();}

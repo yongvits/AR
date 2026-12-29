@@ -1,7 +1,7 @@
-import {ButterSounds} from './sound-effects.mjs?v=1.6';
-import {MascotAnimator} from './mascot-animation.mjs?v=1.6';
-import {ARCapture} from './capture.mjs?v=1.6';
-import {artQuad,cssQuad,smoothQuad,predictQuad} from './pose-geometry.mjs?v=1.4';
+import {ButterSounds} from './sound-effects.mjs?v=1.7';
+import {MascotAnimator} from './mascot-animation.mjs?v=1.7';
+import {ARCapture} from './capture.mjs?v=1.7';
+import {artPose,cssPlane,smoothPose,predictPose} from './pose-geometry.mjs?v=1.7';
 const $=id=>document.getElementById(id);
 const stage=$('stage'),intro=$('welcome'),video=$('camera'),anchor=$('anchor'),mascot=$('mascot'),status=$('status'),scan=$('scan'),tap=$('tap');
 const animator=new MascotAnimator(mascot,$('greeting'));animator.load.catch(e=>console.warn('mascot layers',e));
@@ -22,7 +22,7 @@ async function init(){
  worker.onmessage=e=>{
   const d=e.data;
   if(d.type==='ready'){ready=true;if(live)status.textContent='ส่องโลโก้ด้านใดด้านหนึ่งของแก้ว';}
-  else if(d.type==='result'){busy=false;if(!live||preview)return;if(d.pose){lastPose=d.pose;lastSeen=performance.now();showTarget(d.pose.id);const q=artQuad(d.pose,frameSize,stage.getBoundingClientRect());if(q){previousSample=poseSample;poseSample={quad:q,time:d.time,received:lastSeen};}status.textContent=d.pose.id===0?'Have a Butter Day! ✦':'Butter Up! ✦';scan.hidden=true;tap.hidden=false;}}
+  else if(d.type==='result'){busy=false;if(!live||preview)return;if(d.pose){lastPose=d.pose;lastSeen=performance.now();showTarget(d.pose.id);const q=artPose(d.pose,frameSize,stage.getBoundingClientRect());if(q){previousSample=poseSample;poseSample={pose:q,time:d.time,received:lastSeen};}status.textContent=d.pose.id===0?'Have a Butter Day! ✦':'Butter Up! ✦';scan.hidden=true;tap.hidden=false;}}
   else if(d.type==='error'){busy=false;console.warn('tracker',d.message);}
  };
  worker.onerror=e=>{busy=false;ready=false;status.textContent='ระบบสแกนขัดข้อง ลองเปิดใหม่อีกครั้ง';console.error(e.message)};
@@ -35,13 +35,12 @@ function showTarget(id){
 }
 function hideTarget(){targetId=-1;anchor.classList.remove('visible','pop','cheer');tap.hidden=true;animator.stop();shown=null;poseSample=previousSample=null;}
 function place(p,t){
- const raw=artQuad(p,frameSize,stage.getBoundingClientRect());
- const goal=raw&&poseSample?predictQuad(raw,previousSample,t,poseSample.received,poseSample.time):raw;
+ const raw=artPose(p,frameSize,stage.getBoundingClientRect());
+ const goal=raw&&poseSample?predictPose(raw,previousSample,t,poseSample.received,poseSample.time):raw;
  if(!goal)return;
  const dt=lastPlaceTime?Math.min(.1,(t-lastPlaceTime)/1000):1/30;lastPlaceTime=t;
- const span=Math.hypot(goal[1].x-goal[0].x,goal[1].y-goal[0].y);
- shown=smoothQuad(shown,goal,dt,span);
- const transform=cssQuad(shown);if(transform)anchor.style.transform=transform;
+ shown=smoothPose(shown,goal,dt);
+ const transform=cssPlane(shown);if(transform){anchor.style.transform=transform;anchor.dataset.planeScale=String(shown.scale);anchor.dataset.planeNormal=shown.n.join(",");}
 }
 function tick(t){
  if(!live)return;

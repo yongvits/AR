@@ -1,51 +1,78 @@
-import {projectPoint} from './tracker-math.js?v=1.4';
+// Rigid zero-thickness AR plane, using a locally calibrated camera projection.
+// The tracker estimates a homography, but the artwork is a single planar
+// object with orthonormal right/down vectors and ONE uniform physical scale.
 export const ART_W=260,ART_H=320;
 export const localCorners=[{x:0,y:0},{x:ART_W,y:0},{x:ART_W,y:ART_H},{x:0,y:ART_H}];
-const dims=[[420,359],[393,480]];
-export function artQuad(p,frame,rect){
- if(!p?.H||!frame?.w||!frame?.h)return null;
- const [tw,th]=dims[p.id],cover=Math.max(rect.width/frame.w,rect.height/frame.h),ox=(rect.width-frame.w*cover)/2,oy=(rect.height-frame.h*cover)/2;
- const scale=Math.min(tw*.87/ART_W,th*1.06/ART_H);
- // The foot is a fixed landmark on the printed logo. Never clamp the scale,
- // anchor or rotation to the screen; doing so breaks image tracking.
- const bx=tw*.5,by=th*.22,H=p.H;
- const map=(x,y)=>{const q=projectPoint(H,x,y);return {x:q.x*cover+ox,y:q.y*cover+oy}};
- // Estimate the closest similarity from the local projected tangent.
- // Uniform scale follows distance; roll follows the print, but perspective
- // squeeze/shear on the curved plastic never deforms the character.
- const o=map(bx,by),px0=map(bx-8,by),px1=map(bx+8,by),py0=map(bx,by-8),py1=map(bx,by+8);
- const ux={x:(px1.x-px0.x)*scale/16,y:(px1.y-px0.y)*scale/16};
- const uy={x:(py1.x-py0.x)*scale/16,y:(py1.y-py0.y)*scale/16};
- const a=(ux.x+uy.y)/2,b=(ux.y-uy.x)/2;
- if(![a,b,o.x,o.y].every(Number.isFinite)||Math.hypot(a,b)<.001)return null;
- return localCorners.map(q=>({x:o.x+a*(q.x-ART_W/2)-b*(q.y-ART_H),y:o.y+b*(q.x-ART_W/2)+a*(q.y-ART_H)}));
+const dims=[[420,359],[393,480]],clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),len=a=>Math.hypot(...a);
+const mul=(a,s)=>a.map(x=>x*s),add=(a,b)=>a.map((x,i)=>x+b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const unit=a=>{const l=len(a);return l>1e-9?mul(a,1/l):null};
+const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+function basis(a,b){
+ const n=unit(cross(a,b));if(!n||n[2]<.02)return null;
+ const aa=unit(a),bb=unit(b);if(!aa||!bb)return null;
+ const u=unit(add(aa,cross(bb,n)));if(!u)return null;
+ const v=unit(cross(n,u));return v?{u,v,n}:null;
 }
-export function cssQuad(q){
- if(!q||q.length!==4)return null;
- // Fitting again after prediction/smoothing ensures no anisotropic scaling.
- const ux={x:(q[1].x-q[0].x+q[2].x-q[3].x)/(2*ART_W),y:(q[1].y-q[0].y+q[2].y-q[3].y)/(2*ART_W)};
- const uy={x:(q[3].x-q[0].x+q[2].x-q[1].x)/(2*ART_H),y:(q[3].y-q[0].y+q[2].y-q[1].y)/(2*ART_H)};
- const a=(ux.x+uy.y)/2,b=(ux.y-uy.x)/2;
- const ox=(q[2].x+q[3].x)/2,oy=(q[2].y+q[3].y)/2;
- const e=ox-a*ART_W/2+b*ART_H,f=oy-b*ART_W/2-a*ART_H;
- if(![a,b,e,f].every(Number.isFinite)||Math.hypot(a,b)<.001)return null;
- return 'matrix('+[a,b,-b,a,e,f].join(',')+')';
+function rollBasis(u,v){
+ const a=(u[0]+v[1])/2,b=(u[1]-v[0])/2,r=Math.atan2(b,a);
+ return {u:[Math.cos(r),Math.sin(r),0],v:[-Math.sin(r),Math.cos(r),0],n:[0,0,1]};
 }
-export function smoothQuad(current,target,dt,span){
- if(!current)return target.map(q=>({...q}));
- const distance=Math.sqrt(current.reduce((s,q,i)=>s+(target[i].x-q.x)**2+(target[i].y-q.y)**2,0)/4);
- const motion=Math.max(0,Math.min(1,(distance-1.3)/Math.max(8,span*.045)));
- const tau=.050-(.037*motion);
- const a=1-Math.exp(-Math.min(.1,Math.max(.001,dt))/tau);
- return current.map((q,i)=>({x:q.x+(target[i].x-q.x)*a,y:q.y+(target[i].y-q.y)*a}));
+function constrain(p){
+ let r=basis(p.u,p.v);if(!r)r=rollBasis(p.u,p.v);
+ const front=rollBasis(r.u,r.v),tilt=Math.acos(clamp(r.n[2],-1,1)),maxTilt=52*Math.PI/180;
+ if(tilt>maxTilt){const a=maxTilt/tilt;r=basis(mix(front.u,r.u,a),mix(front.v,r.v,a))||front;}
+ // The whole texture, including the extended toss and the greeting, must
+ // remain in front of the camera near plane, even when a cup is very close.
+ const sx=p.scale/p.f,dx=ART_W/2+160,dy=ART_H+126;
+ let d=sx*(Math.abs(r.u[2])*dx+Math.abs(r.v[2])*dy);
+ if(d>.55){const a=.55/d;r=basis(mix(front.u,r.u,a),mix(front.v,r.v,a))||front;}
+ return {...p,...r};
 }
-
-// Small, bounded prediction for the actual capture-to-display delay. It
-// disappears when motion stops, and never predicts a lost target.
-export function predictQuad(current,previous,now,received,captured){
+export function artPose(p,frame,rect){
+ if(!p?.H||!frame?.w||!frame?.h||!dims[p.id])return null;
+ const H=p.H,[tw,th]=dims[p.id],bx=tw*.5,by=th*.22;
+ const artScale=Math.min(tw*.87/ART_W,th*1.06/ART_H);
+ const cover=Math.max(rect.width/frame.w,rect.height/frame.h),ox=(rect.width-frame.w*cover)/2,oy=(rect.height-frame.h*cover)/2;
+ const fc=Math.max(frame.w,frame.h)*.92,cx=frame.w/2,cy=frame.h/2,f=fc*cover;
+ const z=H[6]*bx+H[7]*by+H[8];if(!Number.isFinite(z)||Math.abs(z)<1e-8)return null;
+ const x=(H[0]*bx+H[1]*by+H[2])/z*cover+ox,y=(H[3]*bx+H[4]*by+H[5])/z*cover+oy;
+ const d1=[(H[0]-cx*H[6])/fc,(H[3]-cy*H[6])/fc,H[6]].map(v=>v/z);
+ const d2=[(H[1]-cx*H[7])/fc,(H[4]-cy*H[7])/fc,H[7]].map(v=>v/z);
+ const r=basis(d1,d2)||rollBasis(d1,d2),scale=(len(d1)+len(d2))*.5*artScale*f;
+ if(![x,y,scale,f].every(Number.isFinite)||scale<.001)return null;
+ return constrain({x,y,scale,f,cx:cx*cover+ox,cy:cy*cover+oy,...r});
+}
+export function planePoint(p,x,y){
+ const dx=x-ART_W/2,dy=y-ART_H,s=p.scale/p.f;
+ const z=1+s*(p.u[2]*dx+p.v[2]*dy);
+ return {x:(p.x+p.scale*(p.u[0]*dx+p.v[0]*dy)+p.cx*(z-1))/z,y:(p.y+p.scale*(p.u[1]*dx+p.v[1]*dy)+p.cy*(z-1))/z,w:z};
+}
+export function cssPlane(p){
+ if(!p)return null;
+ const s=p.scale/p.f,u=p.u,v=p.v,n=p.n;
+ const gu=s*u[2],gv=s*v[2],gn=s*n[2];
+ const a=p.scale*u[0]+p.cx*gu,b=p.scale*v[0]+p.cx*gv,d=p.scale*u[1]+p.cy*gu,e=p.scale*v[1]+p.cy*gv;
+ const cx=p.x-a*ART_W/2-b*ART_H,cy=p.y-d*ART_W/2-e*ART_H,w=1-gu*ART_W/2-gv*ART_H;
+ if(![a,b,d,e,cx,cy,w,gu,gv].every(Number.isFinite)||w<=0)return null;
+ // CSS transforms the z=0 artwork plane with a true perspective divide.
+ // Z is a mathematical axis, not an extrusion or visible thickness.
+ return 'matrix3d('+[a,d,0,gu,b,e,0,gv,p.scale*n[0]+p.cx*gn,p.scale*n[1]+p.cy*gn,1,gn,cx,cy,0,w].join(',')+')';
+}
+export function smoothPose(current,target,dt){
+ if(!current)return target;
+ const motion=clamp((Math.hypot(target.x-current.x,target.y-current.y)+ART_W*Math.abs(target.scale-current.scale)-1.3)/Math.max(8,target.scale*ART_W*.045),0,1);
+ const a=1-Math.exp(-Math.min(.1,Math.max(.001,dt))/(.05-.037*motion));
+ const r=basis(mix(current.u,target.u,a),mix(current.v,target.v,a))||target;
+ return constrain({...target,x:current.x+(target.x-current.x)*a,y:current.y+(target.y-current.y)*a,scale:Math.exp(Math.log(current.scale)+(Math.log(target.scale)-Math.log(current.scale))*a),u:r.u,v:r.v});
+}
+export function predictPose(current,previous,now,received,captured){
  if(!previous||!current||!(captured>previous.time)||captured-previous.time>180||now-received>120)return current;
- const dt=captured-previous.time,span=Math.hypot(current[1].x-current[0].x,current[1].y-current[0].y);
- const horizon=Math.max(0,Math.min(55,now-captured+8));
- const max=Math.max(3,span*.055);
- return current.map((q,i)=>{let dx=(q.x-previous.quad[i].x)*horizon/dt,dy=(q.y-previous.quad[i].y)*horizon/dt;const n=Math.hypot(dx,dy);if(n<1.5)return q;if(n>max){dx*=max/n;dy*=max/n}return {x:q.x+dx,y:q.y+dy}});
+ const dt=captured-previous.time,h=clamp(now-captured+8,0,55),old=previous.pose;if(!old)return current;
+ let dx=(current.x-old.x)*h/dt,dy=(current.y-old.y)*h/dt;
+ const n=Math.hypot(dx,dy),max=Math.max(3,current.scale*ART_W*.055);
+ if(n>max){dx*=max/n;dy*=max/n}
+ const change=clamp(Math.log(current.scale/old.scale)*h/dt,-.045,.045);
+ // Velocity prediction is translation/scale only to avoid unstable tilt.
+ return constrain({...current,x:current.x+dx,y:current.y+dy,scale:current.scale*Math.exp(change)});
 }

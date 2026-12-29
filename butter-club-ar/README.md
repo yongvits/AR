@@ -1,4 +1,4 @@
-# The Butter Club · Mushroom WebAR v1.6
+# The Butter Club · Mushroom WebAR v1.7
 
 Standalone mobile WebAR demo, built from the two cup-side photographs and two colored mascot artwork references supplied by the owner. Cropped logo areas and their cream-ink masks are the only scan inputs; the full reference photographs and the test captures are not deployed.
 
@@ -26,3 +26,6 @@ Refined the front-pose shirt outline and sleeve curves and redrew the detached r
 
 ## v1.6
 Poster-traced vector lettering with the original HAVE A / BUTTER / DAY! composition. Alternative captions share its letter construction and navy ink; no drop shadows. Three fast taps trigger a red angry face, shaking and smoke from both ears. Each tap creates a star burst and local non-musical sound; recording includes synthesized effects where the browser supports mixed audio and video, without microphone access.
+
+## v1.7
+Rigid, zero-thickness projected plane from the tracked homography with estimated camera calibration. Orthonormal physical axes and one scale, smooth pose and bounded perspective; no independent axis deformation. Same geometry for recording. Closed the gap below the running croissant, synchronized held pastry/sleeve, unified the original palette, and reused the poster exclamation mark. Distinct action sound effects remain local.

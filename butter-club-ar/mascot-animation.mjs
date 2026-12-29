@@ -1,4 +1,4 @@
-import {setBrandCaption} from './brand-lettering.mjs?v=1.6';
+import {setBrandCaption,drawBrandMark} from './brand-lettering.mjs?v=1.7';
 // All poses are drawn from the existing vector mascot. The same live canvas
 // is used for on-screen AR and photo/video, so interactions are captured.
 export const PAD_X=160,PAD_Y=126,PAD_BOTTOM=212,ART_RES=1.5;
@@ -28,7 +28,7 @@ async function svgImage(root,nodes){
  const scale=Math.min(1,640/Math.max(box[2],box[3]));const raster=document.createElement('canvas');raster.width=Math.max(1,Math.round(box[2]*scale));raster.height=Math.max(1,Math.round(box[3]*scale));raster.getContext('2d').drawImage(image,0,0,raster.width,raster.height);return raster;
 }
 async function loadModel(config){
- const raw=await fetch(config.src).then(r=>{if(!r.ok)throw Error('Mascot artwork unavailable');return r.text()});
+ const raw=await fetch(config.src+'?v=1.7').then(r=>{if(!r.ok)throw Error('Mascot artwork unavailable');return r.text()});
  const doc=new DOMParser().parseFromString(raw,'image/svg+xml'),root=doc.documentElement,view=root.getAttribute('viewBox').split(/\s+/).map(Number),parent=root.querySelector('g');
  const mk=(...nodes)=>{const p=parent.cloneNode(false);for(const n of nodes)p.append(n.cloneNode(true));return svgImage(root,[p])};
  const layers={},head=doc.getElementById(config.head),eyes=doc.getElementById(config.eyes);
@@ -36,14 +36,14 @@ async function loadModel(config){
  const surprise=headWithout.cloneNode(true);
  if(config.head==='runhead'){
    for(const x of surprise.querySelectorAll('path'))if(x.getAttribute('d')?.startsWith('M656 578'))x.remove();
-   const mouth=doc.createElementNS(NS,'ellipse');for(const [k,v] of Object.entries({cx:685,cy:586,rx:25,ry:23,fill:'#302723',stroke:'#292722','stroke-width':6}))mouth.setAttribute(k,v);surprise.append(mouth);
+   const mouth=doc.createElementNS(NS,'ellipse');for(const [k,v] of Object.entries({cx:685,cy:586,rx:25,ry:23,fill:'#302723',stroke:'#232638','stroke-width':6}))mouth.setAttribute(k,v);surprise.append(mouth);
    const tongue=doc.createElementNS(NS,'ellipse');for(const [k,v] of Object.entries({cx:689,cy:597,rx:12,ry:6,fill:'#d88773',stroke:'none'}))tongue.setAttribute(k,v);surprise.append(tongue);
  }else{
    const mouth=doc.createElementNS(NS,'ellipse');for(const [k,v] of Object.entries({cx:687,cy:594,rx:17,ry:19,fill:'#302638',stroke:'#232638','stroke-width':5}))mouth.setAttribute(k,v);surprise.append(mouth);
  }
  const body=doc.createElementNS(NS,'g');
  const angry=headWithout.cloneNode(true);
- const face=angry.querySelector('path');face.setAttribute('fill',config.head==='runhead'?'#e88d79':'#eb8186');
+ const face=angry.querySelector('path');face.setAttribute('fill','#eb8186');
  for(const x of angry.querySelectorAll('path'))if(x.getAttribute('d')?.startsWith('M656 578'))x.remove();
  const details=doc.createElementNS(NS,'g');details.setAttribute('fill','none');details.setAttribute('stroke-width',config.head==='runhead'?'9':'7');
  details.innerHTML=config.head==='runhead'?'<path d="M548 438 Q563 439 580 452 M667 473 Q681 465 697 461 M661 586 Q683 565 710 588"/>':'<path d="M615 504 Q628 505 643 517 M702 530 Q717 520 732 518 M667 593 Q686 576 705 594"/>';
@@ -72,12 +72,12 @@ async function loadModel(config){
    const upperLeft="Q368 427 433 393";
    const outline=top+" "+upperRight+" "+middleRight+" "+lowerRight+" "+tip+" "+lowerLeft+" "+middleLeft+" "+upperLeft+" Z";
    full.innerHTML=[
-    '<path fill="#ca8230" stroke="none" d="'+outline+'"/>',
-    '<path fill="#bc7027" stroke="none" d="'+seamTip+' '+tip+' Z"/>',
-    '<path fill="#bf7427" stroke="none" d="'+seamLower+' '+lowerRight+' C180 934 168 850 177 814 '+lowerLeft+' Z"/>',
-    '<path fill="#ce8734" stroke="none" d="'+seamMid+' '+middleRight+' C421 816 327 750 271 697 '+middleLeft+' Z"/>',
-    '<path fill="#c67c2d" stroke="none" d="'+seamTop+' '+upperRight+' Q479 500 379 501 '+upperLeft+' Z"/>',
-    '<path fill="#c67c2d" stroke="none" d="'+top+' Q485 377 433 393 Z"/>',
+    '<path fill="#c88755" stroke="none" d="'+outline+'"/>',
+    '<path fill="#b86e3e" stroke="none" d="'+seamTip+' '+tip+' Z"/>',
+    '<path fill="#c88450" stroke="none" d="'+seamLower+' '+lowerRight+' C180 934 168 850 177 814 '+lowerLeft+' Z"/>',
+    '<path fill="#c88755" stroke="none" d="'+seamMid+' '+middleRight+' C421 816 327 750 271 697 '+middleLeft+' Z"/>',
+    '<path fill="#c88450" stroke="none" d="'+seamTop+' '+upperRight+' Q479 500 379 501 '+upperLeft+' Z"/>',
+    '<path fill="#c88450" stroke="none" d="'+top+' Q485 377 433 393 Z"/>',
     '<path fill="none" d="'+outline+' '+seamTop+' '+seamMid+' '+seamLower+' '+seamTip+'"/>'
    ].join('');
 
@@ -115,18 +115,18 @@ export class MascotAnimator{
  if(kind==='angry'){const shake=sin(progress*42*Math.PI);headA=.045*shake;bodyA=.025*shake;bodyJ=-3*Math.abs(shake);legA=.035*shake;eyeY=.68;pastryA=.035*shake;}
  if(kind==='dance'){let wave=sin(progress*8*Math.PI),bounce=Math.abs(wave);bodyJ=-15*bounce;bodyA=wave*.13;bodyScale=1-.025*bounce;headA=wave*.12;legA=wave*.083;handA=wave*.09;pastryY=-7*bounce;pastryA=-wave*.08;eyeY=wave>.85?.1:1;}
  if(kind==='heart'){let hop=sin(Math.PI*progress);bodyJ=-29*hop;bodyA=.15*sin(progress*Math.PI*2);headA=.12*hop;legA=.10*hop;handA=.11*hop;pastryY=-4*hop;eyeY=progress>.30&&progress<.47?.10:1;}
- const {fit,layers}=m;
+ const {fit,layers}=m;const torsoRot=kind==='toss'?-.025*reaction:handA*.25;
  const layer=(img,pivot=[W/2,H/2],a=0,dx=0,dy=0,sx=1,sy=1,alpha=1)=>{if(!img||alpha<=0)return;x.save();x.globalAlpha*=alpha;x.translate(dx,dy);x.translate(...pivot);x.rotate(a);x.scale(sx,sy);x.translate(-pivot[0],-pivot[1]);x.drawImage(img,fit.x,fit.y,fit.w,fit.h);x.restore()};
  x.save();x.translate(W/2,H-3+bodyJ);x.rotate(bodyA);x.scale(bodyScale,bodyScale);x.translate(-W/2,-H+3);
  for(const id of m.groups){
   if(id===m.legs){layer(layers[id],m.legP,legA);if(layers.body&&kind==='toss'&&(flying||breadAlpha<1))layer(layers.body,[W/2,H/2],0,0,0,1,1,flying?1:1-breadAlpha);}
   else if(id===m.head){x.save();x.translate(...m.headP);x.rotate(headA);x.translate(-m.headP[0],-m.headP[1]);layer(kind==='angry'?layers.angry:kind==='toss'?layers.surprise:layers[id]);layer(layers.eyes,m.eyeP,0,0,0,eyeX,eyeY);x.restore();}
-  else if(id===m.pastry){if(!flying)layer(layers[id],m.pastryP,pastryA,pastryX,pastryY,1,1,breadAlpha);}
+  else if(id===m.pastry){if(!flying){if(this.id===0)layer(layers[id],m.handsP,torsoRot,0,0,1,1,breadAlpha);else layer(layers[id],m.pastryP,pastryA,pastryX,pastryY,1,1,breadAlpha);}}
   else if(id===m.hand){
    if(id==='hands'){
     if(kind==='toss'){layer(layers.hand0,m.pivot([617,810]),-.13*reaction);layer(layers.hand1,m.pivot([825,802]),.14*reaction);}
     else layer(layers[id],m.pastryP,pastryA,pastryX,pastryY);
-   }else layer(layers[id],m.handsP,kind==='toss'?-.025*reaction:handA*.25,0,0);
+   }else layer(layers[id],m.handsP,torsoRot,0,0);
   }
   else layer(layers[id]);
  }
@@ -147,10 +147,10 @@ export class MascotAnimator{
  const burst=(t-this.tapPulse)/480;
  if(burst>=0&&burst<1){
   for(let j=0;j<7;j++){const a=j*2*Math.PI/7,rad=40+burst*96,px=W/2+Math.cos(a)*rad,py=H*.48+Math.sin(a)*rad;
-   x.save();x.globalAlpha=(1-burst)*.95;x.translate(px,py);x.rotate(a+burst);x.fillStyle=j%2?'#f7d46b':'#c94f49';x.strokeStyle='#232638';x.lineWidth=1.2;x.beginPath();for(let k=0;k<8;k++){const th=k*Math.PI/4,r=k%2?2.8:9*(1-burst*.6);const xx=Math.cos(th)*r,yy=Math.sin(th)*r;k?x.lineTo(xx,yy):x.moveTo(xx,yy)}x.closePath();x.fill();x.stroke();x.restore();}
+   x.save();x.globalAlpha=(1-burst)*.95;x.translate(px,py);x.rotate(a+burst);x.fillStyle=j%2?'#f7d46b':'#c64c51';x.strokeStyle='#232638';x.lineWidth=1.2;x.beginPath();for(let k=0;k<8;k++){const th=k*Math.PI/4,r=k%2?2.8:9*(1-burst*.6);const xx=Math.cos(th)*r,yy=Math.sin(th)*r;k?x.lineTo(xx,yy):x.moveTo(xx,yy)}x.closePath();x.fill();x.stroke();x.restore();}
  }
  if(kind==='toss'&&progress<.8){
-  x.save();x.globalAlpha=sin(Math.PI*progress);x.font='bold 24px system-ui';x.fillStyle='#fdeeaa';x.strokeStyle='#282638';x.lineWidth=2;x.strokeText('!',W-38,47);x.fillText('!',W-38,47);x.restore();
+  x.save();x.globalAlpha=sin(Math.PI*progress);drawBrandMark(x,'!',this.id===0?W+2:W-39,26,27);x.restore();
  }else if(kind==='heart'){
   for(let i=0;i<4;i++){let q=clamp(progress*1.5-i*.13,0,1);if(q<=0||q>=1)continue;x.save();x.globalAlpha=sin(q*Math.PI);let px=W/2+(i%2?1:-1)*(45+q*32),py=H*.37-q*105;x.font=(18+i*3)+'px system-ui';x.fillStyle='#e65e61';x.strokeStyle='#fff1d3';x.lineWidth=2;x.strokeText('♥',px,py);x.fillText('♥',px,py);x.restore();}
  }

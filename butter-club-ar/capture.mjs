@@ -1,5 +1,5 @@
-import {CAPTION_W,CAPTION_H,CAPTION_TOP} from './brand-lettering.mjs?v=1.6';
-import {PAD_X,PAD_Y,PAD_BOTTOM,ART_RES} from './mascot-animation.mjs?v=1.6';
+import {CAPTION_W,CAPTION_H,CAPTION_TOP} from './brand-lettering.mjs?v=1.7';
+import {PAD_X,PAD_Y,PAD_BOTTOM,ART_RES} from './mascot-animation.mjs?v=1.7';
 // Record the camera plus the exact projected animated mascot, never interface,
 // never microphone. Save via the iOS share menu or a normal file download.
 const $=id=>document.getElementById(id);
@@ -85,9 +85,9 @@ export class ARCapture{
   // Exact CSS projective homography plus actual figure bounce transform.
   const M=outer.multiply(new DOMMatrix().translate(W/2,H,0)).multiply(inner).multiply(new DOMMatrix().translate(-W/2,-H,0));
   const map=(x,y)=>{const p=transformPoint(M,x/ART_RES-PAD_X,y/ART_RES-PAD_Y);return {x:p.x*ratioX,y:p.y*ratioY,w:p.w}};
-  const n=4,sw=this.sprite.width,sh=this.sprite.height;
+  const sw=this.sprite.width,sh=this.sprite.height;
   c.globalAlpha=Math.max(0,Math.min(1,(Number(ast.opacity)||0)*(Number(fst.opacity)||0)));
-  const perspective=(Math.abs(M.m14)*SW+Math.abs(M.m24)*SH);
+  const perspective=(Math.abs(M.m14)*SW+Math.abs(M.m24)*SH),n=perspective>.17?8:4;
  if(c.globalAlpha>0&&perspective<.006){
   // Frontal affine poses need only one texture draw, not a tessellated mesh.
   const a=map(0,0),b=map(sw,0),d=map(0,sh);
