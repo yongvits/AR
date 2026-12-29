@@ -71,3 +71,7 @@ The Butter Club landing uses the full available dynamic viewport and safe-area i
 ## v2.3.3 — original brand wordmark
 
 The header uses a transparent vector trace of the supplied original upright bold The Butter Club® wordmark, retaining its letter silhouettes, registered symbol and dark ink. Responsive layout, 40-second native animations and capture functions remain unchanged.
+
+## v2.3.4 — three repeats per action, stationary caption
+
+Both World AR models use the original Scan action timing: three 2.5s idle loops, three 2.2s dances, three 3.4s croissant tosses, three 3.1s angry steam reactions and three 1.867s heart reactions (39.2s total). The mascot's world anchor stays in place with local floating body/limb motion. HAVE A BUTTER DAY! is a single static sibling of the moving mascot, always visible and independent of its motions. The pastry falls, fades through eight opacity levels and reappears in its held position on all three tosses. Image Target Scan controls, recording and responsive design remain unchanged.
