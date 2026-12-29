@@ -24,14 +24,16 @@ function constrain(p){
  if(tilt>maxTilt){const a=maxTilt/tilt;r=basis(mix(front.u,r.u,a),mix(front.v,r.v,a))||front;}
  // The whole texture, including the extended toss and the greeting, must
  // remain in front of the camera near plane, even when a cup is very close.
- const sx=p.scale/p.f,dx=ART_W/2+160,dy=ART_H+126;
+ const sx=p.scale/p.f,dx=ART_W/2+160,dy=ART_H+148;
  let d=sx*(Math.abs(r.u[2])*dx+Math.abs(r.v[2])*dy);
  if(d>.55){const a=.55/d;r=basis(mix(front.u,r.u,a),mix(front.v,r.v,a))||front;}
  return {...p,...r};
 }
 export function artPose(p,frame,rect){
  if(!p?.H||!frame?.w||!frame?.h||!dims[p.id])return null;
- const H=p.H,[tw,th]=dims[p.id],bx=tw*.5,by=th*.22;
+ // The headline now sits above the mascot. Anchor the combined layout
+ // lower on the actual printed target (no viewport clamping or axis scaling).
+ const H=p.H,[tw,th]=dims[p.id],bx=tw*.5,by=th*(p.id===0?.78:1.06);
  const artScale=Math.min(tw*.87/ART_W,th*1.06/ART_H);
  const cover=Math.max(rect.width/frame.w,rect.height/frame.h),ox=(rect.width-frame.w*cover)/2,oy=(rect.height-frame.h*cover)/2;
  const fc=Math.max(frame.w,frame.h)*.92,cx=frame.w/2,cy=frame.h/2,f=fc*cover;

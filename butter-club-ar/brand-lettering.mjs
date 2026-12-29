@@ -12,6 +12,9 @@ const extra={
  "'":[24,'M5 0H19Q24 0 24 6L18 32Q17 37 12 37H5Q1 37 1 32V5Q1 0 5 0Z']
 };
 const glyphs={...lettering.glyphs,...extra};const paths={};const W=168,H=126,S=2;
+const BUTTER_YELLOW="#ffe179";
+// A fine flat keyline (not a drop shadow) keeps the butter-yellow glyphs readable on pale drinks.
+function printGlyph(ctx,path,lineWidth){ctx.fillStyle=BUTTER_YELLOW;ctx.strokeStyle=lettering.ink;ctx.lineWidth=lineWidth;ctx.lineJoin="round";ctx.lineCap="round";ctx.stroke(path);ctx.fill(path,"evenodd");}
 function wordWidth(str){return [...str].reduce((s,k)=>s+(k===' '?28:(glyphs[k]?.[0]||70)+9),0)-9}
 function drawWords(ctx,words){
  const vals=words.map(wordWidth),largest=Math.max(...vals),height=100,spacing=12;
@@ -20,7 +23,7 @@ function drawWords(ctx,words){
  ctx.save();ctx.translate(W/2,H/2);ctx.rotate(12*Math.PI/180);
  words.forEach((line,i)=>{
   let x=-vals[i]*frac/2,y=-total/2+i*(100+spacing)*frac;
-  for(const ch of line){if(ch===' '){x+=28*frac;continue}const g=glyphs[ch]||glyphs['!'];const d=paths[ch]||(paths[ch]=new Path2D(g[1]));ctx.save();ctx.translate(x,y);ctx.scale(frac,frac);ctx.fill(d,'evenodd');ctx.restore();x+=(g[0]+9)*frac;}
+  for(const ch of line){if(ch===' '){x+=28*frac;continue}const g=glyphs[ch]||glyphs['!'];const d=paths[ch]||(paths[ch]=new Path2D(g[1]));ctx.save();ctx.translate(x,y);ctx.scale(frac,frac);printGlyph(ctx,d,5.0);ctx.restore();x+=(g[0]+9)*frac;}
  });ctx.restore()
 }
 export function captionLines(a,b){
@@ -33,11 +36,11 @@ export function setBrandCaption(element,a,b){
  const lines=captionLines(a,b),full=lines.join(' ');
  let canvas=element.querySelector('canvas');if(!canvas){canvas=document.createElement('canvas');canvas.width=W*S;canvas.height=H*S;canvas.setAttribute('aria-hidden','true');element.replaceChildren(canvas,document.createElement('span'));element.querySelector('span').className='caption-label'}
  element.setAttribute('aria-label',full);element.querySelector('span').textContent=full;
- const x=canvas.getContext('2d');x.setTransform(S,0,0,S,0,0);x.clearRect(0,0,W,H);x.fillStyle=lettering.ink;
+ const x=canvas.getContext('2d');x.setTransform(S,0,0,S,0,0);x.clearRect(0,0,W,H);x.fillStyle=BUTTER_YELLOW;
  if(a==='HAVE A'&&b==='BUTTER DAY!'){
-  const v=lettering.original,s=Math.min((W-10)/v.width,(H-8)/v.height);x.save();x.translate((W-v.width*s)/2,(H-v.height*s)/2);x.scale(s,s);x.fill(new Path2D(v.d),'evenodd');x.restore();
+  const v=lettering.original,s=Math.min((W-10)/v.width,(H-8)/v.height);x.save();x.translate((W-v.width*s)/2,(H-v.height*s)/2);x.scale(s,s);printGlyph(x,new Path2D(v.d),7.0);x.restore();
  }else drawWords(x,lines.map(l=>l.replaceAll('’',"'")));
 }
-export const CAPTION_W=W,CAPTION_H=H,CAPTION_TOP=324;
+export const CAPTION_W=W,CAPTION_H=H,CAPTION_TOP=-142;
 
-export function drawBrandMark(ctx,ch,x,y,height){const g=glyphs[ch]||glyphs["!"];ctx.save();ctx.translate(x,y);ctx.scale(height/100,height/100);ctx.fillStyle=lettering.ink;ctx.fill(paths[ch]||(paths[ch]=new Path2D(g[1])),"evenodd");ctx.restore();}
+export function drawBrandMark(ctx,ch,x,y,height){const g=glyphs[ch]||glyphs["!"];ctx.save();ctx.translate(x,y);ctx.scale(height/100,height/100);ctx.fillStyle=BUTTER_YELLOW;ctx.fill(paths[ch]||(paths[ch]=new Path2D(g[1])),"evenodd");ctx.restore();}

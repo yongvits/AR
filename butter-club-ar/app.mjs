@@ -1,7 +1,7 @@
 import {ButterSounds} from './sound-effects.mjs?v=1.7';
-import {MascotAnimator} from './mascot-animation.mjs?v=1.7';
-import {ARCapture} from './capture.mjs?v=1.7';
-import {artPose,cssPlane,smoothPose,predictPose} from './pose-geometry.mjs?v=1.7';
+import {MascotAnimator} from './mascot-animation.mjs?v=1.9';
+import {ARCapture} from './capture.mjs?v=1.9';
+import {artPose,cssPlane,smoothPose,predictPose} from './pose-geometry.mjs?v=1.9';
 const $=id=>document.getElementById(id);
 const stage=$('stage'),intro=$('welcome'),video=$('camera'),anchor=$('anchor'),mascot=$('mascot'),status=$('status'),scan=$('scan'),tap=$('tap');
 const animator=new MascotAnimator(mascot,$('greeting'));animator.load.catch(e=>console.warn('mascot layers',e));
@@ -62,7 +62,7 @@ function tick(t){
 function enter(isPreview){session++;intro.hidden=true;stage.hidden=false;live=true;preview=isPreview;stage.classList.toggle('preview-bg',preview);video.hidden=preview;scan.hidden=preview;capture.enable(!preview);$('flip').hidden=!preview;status.textContent=preview?'Preview animation · แตะเพื่อกระโดด':'กำลังเปิดกล้อง...';}
 function displayPreview(){
  sound.unlock();enter(true);previewId=1;showTarget(previewId);tap.hidden=false;
- function update(){if(!preview||!live)return;const w=stage.clientWidth,h=stage.clientHeight,s=Math.min(w*.72/260,h*.53/320);anchor.style.transform='translate3d('+w*.5+'px,'+h*.69+'px,0) scale('+s+') translate(-130px,-320px)';}
+ function update(){if(!preview||!live)return;const w=stage.clientWidth,h=stage.clientHeight,top=Math.min(98,h*.17),bottom=h-Math.min(150,h*.23),available=Math.max(180,bottom-top),s=Math.min(w*.72/260,available/462),foot=top+(available+462*s)/2;anchor.style.transform='translate3d('+w*.5+'px,'+foot+'px,0) scale('+s+') translate(-130px,-320px)';}
  update();window.addEventListener('resize',update,{once:true}); 
 }
 async function start(){

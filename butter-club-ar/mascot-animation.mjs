@@ -1,7 +1,7 @@
-import {setBrandCaption,drawBrandMark} from './brand-lettering.mjs?v=1.7';
+import {setBrandCaption,drawBrandMark} from './brand-lettering.mjs?v=1.9';
 // All poses are drawn from the existing vector mascot. The same live canvas
 // is used for on-screen AR and photo/video, so interactions are captured.
-export const PAD_X=160,PAD_Y=126,PAD_BOTTOM=212,ART_RES=1.5;
+export const PAD_X=160,PAD_Y=148,PAD_BOTTOM=212,ART_RES=1.5;
 const W=260,H=320,NS='http://www.w3.org/2000/svg';
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),sin=Math.sin;
 const smooth=(a,b,t)=>{const q=clamp((t-a)/(b-a),0,1);return q*q*(3-2*q)};

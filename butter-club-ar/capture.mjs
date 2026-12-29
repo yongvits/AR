@@ -1,5 +1,5 @@
-import {CAPTION_W,CAPTION_H,CAPTION_TOP} from './brand-lettering.mjs?v=1.7';
-import {PAD_X,PAD_Y,PAD_BOTTOM,ART_RES} from './mascot-animation.mjs?v=1.7';
+import {CAPTION_W,CAPTION_H,CAPTION_TOP} from './brand-lettering.mjs?v=1.9';
+import {PAD_X,PAD_Y,PAD_BOTTOM,ART_RES} from './mascot-animation.mjs?v=1.9';
 // Record the camera plus the exact projected animated mascot, never interface,
 // never microphone. Save via the iOS share menu or a normal file download.
 const $=id=>document.getElementById(id);
