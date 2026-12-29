@@ -18,7 +18,7 @@ async function pixels(src,w,h){
 async function init(){
  if(worker&&ready)return;
  if(worker)worker.terminate();
- worker=new Worker('./tracker-worker.js?v=1.4');ready=false;
+ worker=new Worker('./tracker-worker.js?v=1.8');ready=false;
  worker.onmessage=e=>{
   const d=e.data;
   if(d.type==='ready'){ready=true;if(live)status.textContent='ส่องโลโก้ด้านใดด้านหนึ่งของแก้ว';}
@@ -55,7 +55,7 @@ function tick(t){
   const frame=ctx.getImageData(0,0,w,h);busy=true;lastSend=t;
   worker.postMessage({type:'frame',data:frame.data.buffer,w,h,time:t},[frame.data.buffer]);
  }
- if(lastPose&&t-lastSeen<540)place(lastPose,t);
+ if(lastPose&&t-lastSeen<(lastPose.id===0?820:540))place(lastPose,t);
  else if(lastPose){lastPose=null;hideTarget();scan.hidden=false;status.textContent='ส่องโลโก้บนแก้วอีกครั้ง';}
  raf=requestAnimationFrame(tick);
 }

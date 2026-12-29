@@ -1,6 +1,6 @@
 self.window=self;
-importScripts('jsfeat.js','tracker-kernel.js','shape-templates.js?v=1.4','shape-tracker.js?v=1.4','pose-flow.js?v=1.4');
-let targets=[],locked=null,lastConfirm=-Infinity,lastCheck=-Infinity,flow=new LocalPoseFlow();
+importScripts('jsfeat.js','tracker-kernel.js','shape-templates.js?v=1.8','shape-tracker.js?v=1.8','pose-flow.js?v=1.4');
+let targets=[],locked=null,lastConfirm=-Infinity,lastCheck=-Infinity,flow=new LocalPoseFlow(),misses=0;
 function ink(data){
  const m=new Uint8Array(data.length);
  for(let j=0;j<m.length;j+=4){
@@ -23,20 +23,24 @@ function verify(t,p,m,w,h){
 }
 function valid(t,p,m,w,h){if(!p?.H||p.confidence<.46||p.inliers<10)return null;const v=verify(t,p,m,w,h);if(v.dice<.28||v.coverage<.6)return null;return {...p,...v,id:t.id}}
 function detect(data,w,h,now){
- // Try the distinctive regional printed shape first. Avoid background pixels
- // on transparent or differently coloured drinks.
- let shape=ButterShape.scan(data,w,h,true);
- if(shape&&shape.dice>=.82)return shape;
- shape=ButterShape.scan(data,w,h);
- if(shape&&shape.dice>=.75)return shape;
- const m=ink(data),candidates=[];
- for(const t of targets){t.raw.reset();const p=valid(t,t.raw.process(data,w,h,now),m,w,h);if(p)candidates.push({...p,kind:'raw'});}
- if(!candidates.length){for(const t of targets){t.mask.reset();const p=valid(t,t.mask.process(m,w,h,now),m,w,h);if(p)candidates.push({...p,kind:'mask'});}}
- candidates.sort((a,b)=>(b.confidence+b.dice*.35)-(a.confidence+a.dice*.35));
- return candidates[0]||shape||ButterShape.scan(data,w,h,false,true);
+ // Verified regional detections are ready immediately, rather than waiting
+ // for the slower multi-mask, rotation and raw-keypoint passes.
+ const quick=ButterShape.scan(data,w,h,true);
+ if(quick&&(quick.id===0||quick.dice>=.72))return quick;
+ const phase=misses++%3;
+ if(phase===0){const p=ButterShape.scan(data,w,h);if(p)return p;}
+ else if(phase===1){const p=ButterShape.scan(data,w,h,true,true)||ButterShape.scan(data,w,h,false,true);if(p)return p;}
+ else{
+  const m=ink(data),candidates=[];
+  for(const t of targets){t.raw.reset();const p=valid(t,t.raw.process(data,w,h,now),m,w,h);if(p)candidates.push({...p,kind:'raw'});}
+  if(!candidates.length){for(const t of targets){t.mask.reset();const p=valid(t,t.mask.process(m,w,h,now),m,w,h);if(p)candidates.push({...p,kind:'mask'});}}
+  candidates.sort((a,b)=>(b.confidence+b.dice*.35)-(a.confidence+a.dice*.35));
+  if(candidates.length)return candidates[0];
+ }
+ return quick&&quick.dice>=.72?quick:null;
 }
 function seed(data,w,h,p,now){
- flow.seed(data,w,h,p);locked=p;lastConfirm=lastCheck=now;return p;
+ flow.seed(data,w,h,p);misses=0;locked=p;lastConfirm=lastCheck=now;return p;
 }
 function confirm(data,w,h,p){
  if(p.seed){const q=ButterShape.confirm(data,w,h,p);if(q)return {...p,dice:q.dice,seed:q.seed};return null;}
@@ -68,7 +72,7 @@ self.onmessage=e=>{
     lastCheck=now;const verified=confirm(data,w,h,tracked);
     if(verified){lastConfirm=now;best=verified;flow.pose=verified;}
    }
-   if(now-lastConfirm<=680){locked=best;postMessage({type:'result',pose:best,time:now});return;}
+   if(now-lastConfirm<=(locked.id===0?900:680)){locked=best;postMessage({type:'result',pose:best,time:now});return;}
   }
   // When the ink pattern is obscured, try the local template around the
   // measured coordinates, then reacquire. Never follow a stale screen pose.
