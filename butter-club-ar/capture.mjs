@@ -1,4 +1,4 @@
-import {PAD_X,PAD_Y,PAD_BOTTOM,ART_RES} from './mascot-animation.mjs?v=1.4';
+import {PAD_X,PAD_Y,PAD_BOTTOM,ART_RES} from './mascot-animation.mjs?v=1.5';
 // Record the camera plus the exact projected animated mascot, never interface,
 // never microphone. Save via the iOS share menu or a normal file download.
 const $=id=>document.getElementById(id);

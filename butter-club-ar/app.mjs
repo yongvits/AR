@@ -1,5 +1,5 @@
-import {MascotAnimator} from './mascot-animation.mjs?v=1.4';
-import {ARCapture} from './capture.mjs?v=1.4';
+import {MascotAnimator} from './mascot-animation.mjs?v=1.5';
+import {ARCapture} from './capture.mjs?v=1.5';
 import {artQuad,cssQuad,smoothQuad,predictQuad} from './pose-geometry.mjs?v=1.4';
 const $=id=>document.getElementById(id);
 const stage=$('stage'),intro=$('welcome'),video=$('camera'),anchor=$('anchor'),mascot=$('mascot'),status=$('status'),scan=$('scan'),tap=$('tap');

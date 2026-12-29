@@ -1,4 +1,4 @@
-# The Butter Club · Mushroom WebAR v1.4
+# The Butter Club · Mushroom WebAR v1.5
 
 Standalone mobile WebAR demo, built from the two cup-side photographs and two colored mascot artwork references supplied by the owner. Cropped logo areas and their cream-ink masks are the only scan inputs; the full reference photographs and the test captures are not deployed.
 
@@ -20,3 +20,6 @@ Tracking uses fewer feature candidates, avoids an unnecessary fallback calculati
 
 ## v1.4
 Seamless shirt and restored continuous outlined croissant in the running pose. Long falling toss, fade out, pause and fade into the original grip. The artwork is projected as a translation, rotation and exactly uniform scale even when printed-target homography is distorted. This applies to photo/video too.
+
+## v1.5
+Refined the front-pose shirt outline and sleeve curves and redrew the detached running-pose pastry center and lower lobe using smooth connected Bézier contours matched to the red guide. All tracking, uniform scaling, timing and capture remain unchanged.

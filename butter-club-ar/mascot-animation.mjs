@@ -41,9 +41,9 @@ async function loadModel(config){
    const mouth=doc.createElementNS(NS,'ellipse');for(const [k,v] of Object.entries({cx:687,cy:594,rx:17,ry:19,fill:'#302638',stroke:'#232638','stroke-width':5}))mouth.setAttribute(k,v);surprise.append(mouth);
  }
  const body=doc.createElementNS(NS,'g');
- // One closed outline for the cream shirt and both sleeves: no shoulder seam.
- body.innerHTML='<path d="M625 638 Q674 616 723 626 Q773 625 803 650 Q851 642 883 687 Q907 716 894 746 Q885 768 866 778 Q850 782 837 765 L845 795 Q742 832 640 816 L607 805 L612 768 Q595 786 576 785 Q537 784 521 748 Q506 706 536 676 Q563 653 597 655 Q607 643 625 638 Z" fill="#f7eee0"/>';
-
+ // Smooth shoulder-to-wrist silhouettes follow the red guide. The two
+ // narrow inward curves define sleeves without an outline across the shoulder.
+ body.innerHTML='<path d="M650 633 C626 645 610 672 599 698 C585 722 578 750 578 782 L578 808 C607 826 630 824 655 822 C719 835 790 819 845 798 C846 769 839 737 825 714 C807 684 780 649 754 631 Q700 618 650 633 Z" fill="#f7eee0"/><path d="M643 693 C641 726 643 761 642 797 M778 684 C786 713 796 756 803 783" fill="none"/>';
  const promises=config.groups.map(async id=>{const node=doc.getElementById(id);if(id===config.head)layers[id]=await mk(headWithout);else layers[id]=await mk(node)});
  promises.push(mk(eyes).then(i=>layers.eyes=i),mk(surprise).then(i=>layers.surprise=i));
  if(config.head==='runhead'){
@@ -52,7 +52,28 @@ async function loadModel(config){
    // dark outline and original curved cream highlights. One continuous
    // silhouette closes the pastry and the curved seams meet that outline.
    const full=doc.createElementNS(NS,'g');
-   full.innerHTML='<path fill="#ca8230" d="M433 393 Q420 342 450 298 Q491 260 555 325 Q579 349 581 387 Q610 433 590 500 Q614 579 622 654 Q591 752 487 849 L479 895 Q388 889 229 957 Q174 937 117 910 Q74 890 98 861 Q125 840 177 814 Q199 737 271 697 Q251 645 281 597 Q323 545 379 501 Q368 427 433 393 Z"/><path fill="#bc7027" stroke="none" d="M177 814 Q125 840 98 861 Q74 890 117 910 Q174 937 229 957 Q183 912 177 814 Z"/><path fill="#bf7427" stroke="none" d="M177 814 Q199 737 271 697 Q353 765 487 849 L479 895 Q388 889 229 957 Q183 912 177 814 Z"/><path fill="#ce8734" stroke="none" d="M281 597 Q323 545 379 501 Q479 500 590 500 Q614 579 622 654 Q591 752 487 849 Q353 765 271 697 Q251 645 281 597 Z"/><path fill="#c67c2d" stroke="none" d="M379 501 Q368 427 433 393 Q485 377 581 387 Q610 433 590 500 Q479 500 379 501 Z"/><path fill="#c67c2d" stroke="none" d="M433 393 Q420 342 450 298 Q491 260 555 325 Q579 349 581 387 Q485 377 433 393 Z"/><path fill="none" d="M433 393 Q420 342 450 298 Q491 260 555 325 Q579 349 581 387 Q610 433 590 500 Q614 579 622 654 Q591 752 487 849 L479 895 Q388 889 229 957 Q174 937 117 910 Q74 890 98 861 Q125 840 177 814 Q199 737 271 697 Q251 645 281 597 Q323 545 379 501 Q368 427 433 393 Z M433 393 Q485 377 581 387 M379 501 Q479 500 590 500 M271 697 Q353 765 487 849 M177 814 Q183 912 229 957"/>';
+   const seamTop="M433 393 Q485 377 581 387", seamMid="M379 501 Q479 500 590 500";
+   const seamLower="M271 697 C327 750 421 816 487 849";
+   const seamTip="M177 814 C168 850 180 934 244 974";
+   const top="M433 393 Q420 342 450 298 Q491 260 555 325 Q579 349 581 387";
+   const upperRight="Q610 433 590 500";
+   const middleRight="C614 546 633 589 629 636 C625 716 552 798 500 836 Q491 843 487 849";
+   const lowerRight="C501 864 491 888 465 908 C417 944 332 975 259 974 Q250 975 244 974";
+   const tip="C200 970 157 940 117 910 Q74 890 98 861 Q125 840 177 814";
+   const lowerLeft="C194 762 234 723 271 697";
+   const middleLeft="C251 658 261 622 281 597 Q323 545 379 501";
+   const upperLeft="Q368 427 433 393";
+   const outline=top+" "+upperRight+" "+middleRight+" "+lowerRight+" "+tip+" "+lowerLeft+" "+middleLeft+" "+upperLeft+" Z";
+   full.innerHTML=[
+    '<path fill="#ca8230" stroke="none" d="'+outline+'"/>',
+    '<path fill="#bc7027" stroke="none" d="'+seamTip+' '+tip+' Z"/>',
+    '<path fill="#bf7427" stroke="none" d="'+seamLower+' '+lowerRight+' C180 934 168 850 177 814 '+lowerLeft+' Z"/>',
+    '<path fill="#ce8734" stroke="none" d="'+seamMid+' '+middleRight+' C421 816 327 750 271 697 '+middleLeft+' Z"/>',
+    '<path fill="#c67c2d" stroke="none" d="'+seamTop+' '+upperRight+' Q479 500 379 501 '+upperLeft+' Z"/>',
+    '<path fill="#c67c2d" stroke="none" d="'+top+' Q485 377 433 393 Z"/>',
+    '<path fill="none" d="'+outline+' '+seamTop+' '+seamMid+' '+seamLower+' '+seamTip+'"/>'
+   ].join('');
+
    const highlight=doc.getElementById(config.pastry).lastElementChild.cloneNode(true);full.append(highlight);
    promises.push(mk(full).then(i=>layers.pastryFull=i));
  }
