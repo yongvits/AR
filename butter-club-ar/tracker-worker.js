@@ -1,5 +1,5 @@
 self.window=self;
-importScripts('jsfeat.js','tracker-kernel.js');
+importScripts('jsfeat.js','tracker-kernel.js','shape-templates.js?v=1.1','shape-tracker.js?v=1.1');
 let targets=[],locked=null,missed=0,lastTime=0;
 function ink(data){
  const m=new Uint8Array(data.length);
@@ -33,6 +33,15 @@ self.onmessage=e=>{
  if(d.type==='reset'){reset();return;}
  if(d.type!=='frame'||!targets.length)return;
  const now=d.time||performance.now(),{w,h}=d,data=new Uint8Array(d.data),m=ink(data);let best=null;
+ if(locked?.kind==='shape'){
+   let best=ButterShape.track(data,w,h,locked.pose);
+   if(best){locked.pose=best;missed=0;postMessage({type:'result',pose:best,time:now});return;}
+   // If motion is faster than the local window, reacquire either side globally.
+   best=ButterShape.scan(data,w,h);
+   if(best){locked={id:best.id,kind:'shape',pose:best};missed=0;postMessage({type:'result',pose:best,time:now});return;}
+   if(++missed<2){postMessage({type:'result',pose:null,time:now});return;}
+   reset();
+ }
  if(locked){
   const t=targets[locked.id],which=locked.kind;
   best=valid(t,t[which].process(which==='mask'?m:data,w,h,now),m,w,h);
@@ -58,6 +67,7 @@ self.onmessage=e=>{
  if(!candidates.length){for(const t of targets){let p=valid(t,t.mask.process(m,w,h,now),m,w,h);if(p)candidates.push({...p,kind:'mask'});}}
  candidates.sort((a,b)=>(b.confidence+b.dice*.35)-(a.confidence+a.dice*.35));
  best=candidates[0]||null;
+ if(!best){best=ButterShape.scan(data,w,h);if(best)best.kind="shape";}
  if(best){locked={id:best.id,kind:best.kind,pose:best};missed=0;}
  postMessage({type:'result',pose:best,time:now});
  }catch(err){reset();postMessage({type:'error',message:String(err)});}
