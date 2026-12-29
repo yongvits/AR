@@ -1,10 +1,12 @@
-import {MascotAnimator} from './mascot-animation.mjs?v=1.5';
-import {ARCapture} from './capture.mjs?v=1.5';
+import {ButterSounds} from './sound-effects.mjs?v=1.6';
+import {MascotAnimator} from './mascot-animation.mjs?v=1.6';
+import {ARCapture} from './capture.mjs?v=1.6';
 import {artQuad,cssQuad,smoothQuad,predictQuad} from './pose-geometry.mjs?v=1.4';
 const $=id=>document.getElementById(id);
 const stage=$('stage'),intro=$('welcome'),video=$('camera'),anchor=$('anchor'),mascot=$('mascot'),status=$('status'),scan=$('scan'),tap=$('tap');
 const animator=new MascotAnimator(mascot,$('greeting'));animator.load.catch(e=>console.warn('mascot layers',e));
-const capture=new ARCapture({stage,video,anchor,mascot,figure:$('figure'),greeting:$('greeting')});
+const sound=new ButterSounds();
+const capture=new ARCapture({stage,video,anchor,mascot,figure:$('figure'),greeting:$('greeting'),sound});
 const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
 let lastPlaceTime=0,lastVideoTime=-1,poseSample=null,previousSample=null;
 let worker,ready=false,busy=false,stream=null,live=false,preview=false,session=0,lastSend=0,lastSeen=0,lastPose=null,shown=null,targetId=-1,raf=0,frameSize=null,previewId=0,clickCount=0,clickTime=0;
@@ -60,12 +62,12 @@ function tick(t){
 }
 function enter(isPreview){session++;intro.hidden=true;stage.hidden=false;live=true;preview=isPreview;stage.classList.toggle('preview-bg',preview);video.hidden=preview;scan.hidden=preview;capture.enable(!preview);$('flip').hidden=!preview;status.textContent=preview?'Preview animation · แตะเพื่อกระโดด':'กำลังเปิดกล้อง...';}
 function displayPreview(){
- enter(true);previewId=1;showTarget(previewId);tap.hidden=false;
+ sound.unlock();enter(true);previewId=1;showTarget(previewId);tap.hidden=false;
  function update(){if(!preview||!live)return;const w=stage.clientWidth,h=stage.clientHeight,s=Math.min(w*.72/260,h*.53/320);anchor.style.transform='translate3d('+w*.5+'px,'+h*.69+'px,0) scale('+s+') translate(-130px,-320px)';}
  update();window.addEventListener('resize',update,{once:true}); 
 }
 async function start(){
- enter(false);const token=session;
+ sound.unlock();enter(false);const token=session;
  try{
   if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera unavailable: HTTPS required');
   const result=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}}});
@@ -75,6 +77,6 @@ async function start(){
  }catch(e){status.textContent='เปิดกล้องไม่ได้ ลองอนุญาตกล้องแล้วเริ่มใหม่';console.warn(e);}
 }
 function stop(){capture.disable();animator.stop();session++;live=false;preview=false;ready=false;busy=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;if(worker)worker.terminate();worker=null;lastPose=null;hideTarget();intro.hidden=false;stage.hidden=true;}
-function cheer(){if(targetId<0)return;const kind=animator.action();if(!kind)return;anchor.classList.remove('pop','cheer');void anchor.offsetWidth;anchor.classList.add('cheer');}
+function cheer(){if(targetId<0)return;const kind=animator.action();if(!kind)return;sound.play(kind);anchor.classList.remove('pop','cheer');void anchor.offsetWidth;anchor.classList.add('cheer');}
 $('start').onclick=start;$('preview').onclick=displayPreview;$('back').onclick=stop;$('flip').onclick=()=>{previewId=1-previewId;showTarget(previewId)};tap.onclick=cheer;stage.addEventListener('pointerup',e=>{if(!e.target.closest('button')&&targetId>=0)cheer()});
 window.addEventListener('pagehide',stop);

@@ -1,3 +1,4 @@
+import {setBrandCaption} from './brand-lettering.mjs?v=1.6';
 // All poses are drawn from the existing vector mascot. The same live canvas
 // is used for on-screen AR and photo/video, so interactions are captured.
 export const PAD_X=160,PAD_Y=126,PAD_BOTTOM=212,ART_RES=1.5;
@@ -41,11 +42,17 @@ async function loadModel(config){
    const mouth=doc.createElementNS(NS,'ellipse');for(const [k,v] of Object.entries({cx:687,cy:594,rx:17,ry:19,fill:'#302638',stroke:'#232638','stroke-width':5}))mouth.setAttribute(k,v);surprise.append(mouth);
  }
  const body=doc.createElementNS(NS,'g');
+ const angry=headWithout.cloneNode(true);
+ const face=angry.querySelector('path');face.setAttribute('fill',config.head==='runhead'?'#e88d79':'#eb8186');
+ for(const x of angry.querySelectorAll('path'))if(x.getAttribute('d')?.startsWith('M656 578'))x.remove();
+ const details=doc.createElementNS(NS,'g');details.setAttribute('fill','none');details.setAttribute('stroke-width',config.head==='runhead'?'9':'7');
+ details.innerHTML=config.head==='runhead'?'<path d="M548 438 Q563 439 580 452 M667 473 Q681 465 697 461 M661 586 Q683 565 710 588"/>':'<path d="M615 504 Q628 505 643 517 M702 530 Q717 520 732 518 M667 593 Q686 576 705 594"/>';
+ angry.append(details);
  // Smooth shoulder-to-wrist silhouettes follow the red guide. The two
  // narrow inward curves define sleeves without an outline across the shoulder.
  body.innerHTML='<path d="M650 633 C626 645 610 672 599 698 C585 722 578 750 578 782 L578 808 C607 826 630 824 655 822 C719 835 790 819 845 798 C846 769 839 737 825 714 C807 684 780 649 754 631 Q700 618 650 633 Z" fill="#f7eee0"/><path d="M643 693 C641 726 643 761 642 797 M778 684 C786 713 796 756 803 783" fill="none"/>';
  const promises=config.groups.map(async id=>{const node=doc.getElementById(id);if(id===config.head)layers[id]=await mk(headWithout);else layers[id]=await mk(node)});
- promises.push(mk(eyes).then(i=>layers.eyes=i),mk(surprise).then(i=>layers.surprise=i));
+ promises.push(mk(eyes).then(i=>layers.eyes=i),mk(surprise).then(i=>layers.surprise=i),mk(angry).then(i=>layers.angry=i));
  if(config.head==='runhead'){
    // Reconstruct only the area hidden under the arm in the original run
    // pose. Every visible segment uses the source palette, rounded 10px
@@ -84,13 +91,19 @@ async function loadModel(config){
  return {...config,view,fit,scale,layers,pivot,headP:pivot(config.headPivot),legP:pivot(config.legPivot),pastryP:pivot(config.pastryPivot),eyeP:pivot(config.eyesPivot),handsP:pivot(config.handsPivot)};
 }
 export class MascotAnimator{
- constructor(canvas,text){this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:true});this.text=text;this.models=[];this.id=1;this.acting=null;this.index=0;this.active=false;this.raf=0;this.last=0;this.canvas.width=Math.round((W+PAD_X*2)*ART_RES);this.canvas.height=Math.round((H+PAD_Y+PAD_BOTTOM)*ART_RES);this.load=Promise.all(configs.map(loadModel)).then(m=>{this.models=m;this.ready=true;this.draw(performance.now())});}
- setTarget(id){if(id!==this.id){this.id=id;this.acting=null;this.index=0;this.caption('HAVE A','BUTTER DAY!')}this.start();}
+ constructor(canvas,text){this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:true});this.text=text;this.models=[];this.id=1;this.acting=null;this.index=0;this.taps=[];this.tapPulse=-Infinity;this.active=false;this.raf=0;this.last=0;this.canvas.width=Math.round((W+PAD_X*2)*ART_RES);this.canvas.height=Math.round((H+PAD_Y+PAD_BOTTOM)*ART_RES);this.load=Promise.all(configs.map(loadModel)).then(m=>{this.models=m;this.ready=true;this.caption('HAVE A','BUTTER DAY!');this.draw(performance.now())});}
+ setTarget(id){if(id!==this.id){this.id=id;this.acting=null;this.index=0;this.taps=[];this.caption('HAVE A','BUTTER DAY!')}this.start();}
  start(){if(this.active)return;this.active=true;const loop=t=>{if(!this.active)return;if(t-this.last>=28){this.draw(t);this.last=t;}this.raf=requestAnimationFrame(loop);};this.raf=requestAnimationFrame(loop);}
- stop(){this.active=false;cancelAnimationFrame(this.raf);this.acting=null;}
- caption(a,b){if(this.text){this.text.replaceChildren(document.createTextNode(a),document.createElement('br'),document.createTextNode(b))}}
- action(){if(!this.ready)return '';const kind=['toss','dance','heart'][this.index++%3];this.acting={kind,start:performance.now(),length:kind==='toss'?3400:kind==='dance'?2200:1850};
- if(kind==='toss')this.caption('OOPS!','BUTTER UP!');else if(kind==='dance')this.caption('LET’S','BUTTER DANCE!');else this.caption('LOVE A','BUTTER DAY!');return kind;}
+ stop(){this.active=false;cancelAnimationFrame(this.raf);this.acting=null;this.taps=[];this.tapPulse=-Infinity;}
+ caption(a,b){setBrandCaption(this.text,a,b)}
+ action(){if(!this.ready)return '';const now=performance.now();this.tapPulse=now;this.taps=this.taps.filter(t=>now-t<900);this.taps.push(now);
+ const rapid=this.taps.length>=3||this.acting?.kind==='angry';
+ const kind=rapid?'angry':['toss','dance','heart'][this.index++%3];
+ if(rapid)this.taps=[];
+ this.acting={kind,start:now,length:kind==='angry'?3100:kind==='toss'?3400:kind==='dance'?2200:1850};
+ if(kind==='angry')this.caption('HEY!', "I'M MAD!");else if(kind==='toss')this.caption('OOPS!','BUTTER UP!');else if(kind==='dance')this.caption('LET’S','BUTTER DANCE!');else this.caption('LOVE A','BUTTER DAY!');return kind;
+ }
+
  draw(t){
  const m=this.models[this.id];if(!m)return;let x=this.ctx;x.setTransform(ART_RES,0,0,ART_RES,0,0);x.clearRect(0,0,W+PAD_X*2,H+PAD_Y+PAD_BOTTOM);x.translate(PAD_X,PAD_Y);
  let kind=this.acting?.kind||'idle',progress=this.acting?clamp((t-this.acting.start)/this.acting.length,0,1):0;
@@ -99,6 +112,7 @@ export class MascotAnimator{
  const blink=local%4.3;eyeY=blink>2.5&&blink<2.65?.12:1;
  if(kind==='toss'){const st=tossState(progress);flying=st.flying;breadAlpha=st.opacity;reaction=st.reaction;pastryX=(this.id===0?-1:1)*st.dx;pastryY=st.dy;pastryA=(this.id===0?-1:1)*st.angle;headA=-.09*reaction;legA=.05*sin(progress*Math.PI*2);bodyJ=-9*reaction;eyeX=1.15;eyeY=1.23;}
 
+ if(kind==='angry'){const shake=sin(progress*42*Math.PI);headA=.045*shake;bodyA=.025*shake;bodyJ=-3*Math.abs(shake);legA=.035*shake;eyeY=.68;pastryA=.035*shake;}
  if(kind==='dance'){let wave=sin(progress*8*Math.PI),bounce=Math.abs(wave);bodyJ=-15*bounce;bodyA=wave*.13;bodyScale=1-.025*bounce;headA=wave*.12;legA=wave*.083;handA=wave*.09;pastryY=-7*bounce;pastryA=-wave*.08;eyeY=wave>.85?.1:1;}
  if(kind==='heart'){let hop=sin(Math.PI*progress);bodyJ=-29*hop;bodyA=.15*sin(progress*Math.PI*2);headA=.12*hop;legA=.10*hop;handA=.11*hop;pastryY=-4*hop;eyeY=progress>.30&&progress<.47?.10:1;}
  const {fit,layers}=m;
@@ -106,7 +120,7 @@ export class MascotAnimator{
  x.save();x.translate(W/2,H-3+bodyJ);x.rotate(bodyA);x.scale(bodyScale,bodyScale);x.translate(-W/2,-H+3);
  for(const id of m.groups){
   if(id===m.legs){layer(layers[id],m.legP,legA);if(layers.body&&kind==='toss'&&(flying||breadAlpha<1))layer(layers.body,[W/2,H/2],0,0,0,1,1,flying?1:1-breadAlpha);}
-  else if(id===m.head){x.save();x.translate(...m.headP);x.rotate(headA);x.translate(-m.headP[0],-m.headP[1]);layer(kind==='toss'?layers.surprise:layers[id]);layer(layers.eyes,m.eyeP,0,0,0,eyeX,eyeY);x.restore();}
+  else if(id===m.head){x.save();x.translate(...m.headP);x.rotate(headA);x.translate(-m.headP[0],-m.headP[1]);layer(kind==='angry'?layers.angry:kind==='toss'?layers.surprise:layers[id]);layer(layers.eyes,m.eyeP,0,0,0,eyeX,eyeY);x.restore();}
   else if(id===m.pastry){if(!flying)layer(layers[id],m.pastryP,pastryA,pastryX,pastryY,1,1,breadAlpha);}
   else if(id===m.hand){
    if(id==='hands'){
@@ -118,6 +132,23 @@ export class MascotAnimator{
  }
  if(flying)layer(layers.pastryFull||layers[m.pastry],m.pastryP,pastryA,pastryX,pastryY,1,1,breadAlpha);
  x.restore();
+ if(kind==='angry'){
+  const pts=this.id===0?[[548,501],[817,534]]:[[611,555],[816,566]];
+  for(let side=0;side<2;side++){
+   const o=m.pivot(pts[side]),sgn=side===0?-1:1;
+   for(let i=0;i<3;i++){
+    const q=(progress*3.5+i/3)%1;if(q<.03||q>.96)continue;
+    const px=o[0]+sgn*(9+q*53),py=o[1]-q*38+sin(q*8+i)*5,r=4+q*10;
+    x.save();x.globalAlpha=Math.min(1,q*10)*(1-q);x.fillStyle='#e7e2d2';x.strokeStyle='#5f5b5a';x.lineWidth=1.3;
+    x.beginPath();x.moveTo(px-r,py);x.bezierCurveTo(px-r*1.5,py-r*.5,px-r*1.15,py-r*1.1,px-r*.45,py-r*.8);x.bezierCurveTo(px-r*.5,py-r*1.5,px+r*.35,py-r*1.55,px+r*.53,py-r*.91);x.bezierCurveTo(px+r*1.35,py-r*1.05,px+r*1.5,py-r*.15,px+r*.9,py+r*.15);x.bezierCurveTo(px+r*1.45,py+r*.8,px+r*.55,py+r*1.3,px,py+r*.85);x.bezierCurveTo(px-r*.45,py+r*1.5,px-r*1.45,py+r*.95,px-r,py);x.closePath();x.fill();x.stroke();x.restore();
+   }
+  }
+ }
+ const burst=(t-this.tapPulse)/480;
+ if(burst>=0&&burst<1){
+  for(let j=0;j<7;j++){const a=j*2*Math.PI/7,rad=40+burst*96,px=W/2+Math.cos(a)*rad,py=H*.48+Math.sin(a)*rad;
+   x.save();x.globalAlpha=(1-burst)*.95;x.translate(px,py);x.rotate(a+burst);x.fillStyle=j%2?'#f7d46b':'#c94f49';x.strokeStyle='#232638';x.lineWidth=1.2;x.beginPath();for(let k=0;k<8;k++){const th=k*Math.PI/4,r=k%2?2.8:9*(1-burst*.6);const xx=Math.cos(th)*r,yy=Math.sin(th)*r;k?x.lineTo(xx,yy):x.moveTo(xx,yy)}x.closePath();x.fill();x.stroke();x.restore();}
+ }
  if(kind==='toss'&&progress<.8){
   x.save();x.globalAlpha=sin(Math.PI*progress);x.font='bold 24px system-ui';x.fillStyle='#fdeeaa';x.strokeStyle='#282638';x.lineWidth=2;x.strokeText('!',W-38,47);x.fillText('!',W-38,47);x.restore();
  }else if(kind==='heart'){

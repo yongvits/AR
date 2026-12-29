@@ -1,4 +1,5 @@
-import {PAD_X,PAD_Y,PAD_BOTTOM,ART_RES} from './mascot-animation.mjs?v=1.5';
+import {CAPTION_W,CAPTION_H,CAPTION_TOP} from './brand-lettering.mjs?v=1.6';
+import {PAD_X,PAD_Y,PAD_BOTTOM,ART_RES} from './mascot-animation.mjs?v=1.6';
 // Record the camera plus the exact projected animated mascot, never interface,
 // never microphone. Save via the iOS share menu or a normal file download.
 const $=id=>document.getElementById(id);
@@ -23,8 +24,8 @@ function triangle(ctx,img,s0,s1,s2,d0,d1,d2){
  if(sw>0&&sh>0)ctx.drawImage(img,sx,sy,sw,sh,sx,sy,sw,sh);ctx.restore();
 }
 export class ARCapture{
- constructor({stage,video,anchor,mascot,figure,greeting}){
-  Object.assign(this,{stage,video,anchor,mascot,figure,greeting});
+ constructor({stage,video,anchor,mascot,figure,greeting,sound}){
+  Object.assign(this,{stage,video,anchor,mascot,figure,greeting,sound});
   this.dock=$('capture-dock');this.shutter=$('shutter');this.recButton=$('record-video');this.lastButton=$('last-capture');this.result=$('capture-result');this.hint=$('capture-hint');this.timer=$('rec-time');this.note=$('capture-note');
   this.output=document.createElement('canvas');this.ctx=this.output.getContext('2d',{alpha:false});
   this.sprite=document.createElement('canvas');this.sprite.width=Math.round(SW*ART_RES);this.sprite.height=Math.round(SH*ART_RES);this.spriteCtx=this.sprite.getContext('2d');
@@ -68,10 +69,9 @@ export class ARCapture{
   for(const id of ['star1','star2','star3']){
    const e=$(id),s=getComputedStyle(e);if(s.visibility==='hidden')continue;
    c.save();c.globalAlpha=Number(s.opacity)||0.01;c.translate(e.offsetLeft+e.offsetWidth/2,e.offsetTop+e.offsetHeight/2);
-   const m=readMatrix(s.transform);c.transform(m.a,m.b,m.c,m.d,0,0);c.font=s.fontSize+' system-ui';c.fillStyle='#fff0a2';c.textAlign='center';c.textBaseline='middle';c.strokeStyle='#a56a24';c.lineWidth=1;c.strokeText(e.textContent,0,0);c.fillText(e.textContent,0,0);c.restore();
+   const m=readMatrix(s.transform);c.transform(m.a,m.b,m.c,m.d,0,0);c.font=s.fontSize+' system-ui';c.fillStyle='#fff0a2';c.textAlign='center';c.textBaseline='middle';c.fillText(e.textContent,0,0);c.restore();
   }
-  c.save();c.translate(W/2,H+21);c.rotate(-5*Math.PI/180);c.font='950 19px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fceab1';c.strokeStyle='#30251d';c.lineWidth=1.5;
-  const lines=this.greeting.innerText.split('\n').filter(Boolean).slice(0,2);for(let i=0;i<lines.length;i++){c.strokeText(lines[i],0,(i-.5)*19);c.fillText(lines[i],0,(i-.5)*19);}c.restore();
+  const caption=this.greeting.querySelector('canvas');if(caption)c.drawImage(caption,(W-CAPTION_W)/2,CAPTION_TOP,CAPTION_W,CAPTION_H);
  }
  composite(){
   if(this.video.readyState<2||!this.video.videoWidth)return false;
@@ -109,10 +109,13 @@ export class ARCapture{
   if(!this.live||this.rec||this.finalizing)return false;
   if(!this.output.captureStream||!window.MediaRecorder){this.message('Open in Safari to record');return false;}
   if(!this.setSize()||!this.composite()){this.message('Camera is not ready');return false;}
-  let stream=this.output.captureStream(30),chosen=null,mimes=safari?['video/mp4;codecs=avc1.42001f','video/mp4','video/webm;codecs=vp8','']:['video/mp4;codecs=avc1.42001f','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp8','video/webm',''];
+  this.sound?.unlock();let stream=this.output.captureStream(30),chosen=null;
+  const audio=this.sound?.audioTrack();if(audio)stream.addTrack(audio);
+  const mimes=audio?['video/mp4;codecs=avc1.42001f,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm','']:safari?['video/mp4;codecs=avc1.42001f','video/mp4','video/webm;codecs=vp8','']:['video/mp4;codecs=avc1.42001f','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp8','video/webm',''];
   for(const mimeType of mimes){
    try{if(mimeType&&MediaRecorder.isTypeSupported&&!MediaRecorder.isTypeSupported(mimeType))continue;const r=new MediaRecorder(stream,mimeType?{mimeType,videoBitsPerSecond:6000000}:{videoBitsPerSecond:6000000});r.start(250);chosen=r;break;}catch{}
   }
+  if(!chosen&&audio){stream.removeTrack(audio);audio.stop();for(const mimeType of ['video/mp4','video/webm','']){try{if(mimeType&&MediaRecorder.isTypeSupported&&!MediaRecorder.isTypeSupported(mimeType))continue;const r=new MediaRecorder(stream,mimeType?{mimeType,videoBitsPerSecond:6000000}:{videoBitsPerSecond:6000000});r.start(250);chosen=r;break}catch{}}}
   if(!chosen){stream.getTracks().forEach(t=>t.stop());this.message('Video recording unsupported');return false;}
   this.rec=chosen;this.recStream=stream;this.parts=[];this.recordStart=performance.now();this.lastDraw=0;let finished=false;
   chosen.ondataavailable=e=>{if(!finished&&e.data?.size)this.parts.push(e.data)};
