@@ -1,24 +1,36 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#f3e5aa"><title>The Butter Club · Mushroom AR</title><meta name="description" content="Have a Butter Day! Scan either side of the cup."><link rel="stylesheet" href="style.css?v=2.1"></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#fff9e1"><meta name="color-scheme" content="only light"><link rel="icon" href="assets/brand-badge.webp" type="image/webp"><link rel="apple-touch-icon" href="assets/brand-badge.webp"><title>The Butter Club · Mushroom AR</title><meta name="description" content="Have a Butter Day! Scan either side of the cup."><link rel="stylesheet" href="style.css?v=2.3-brand1"></head>
 <body>
 <section id="welcome">
-<div class="brand">MUSHROOM STUDIO <span>AR DEMO</span></div>
+<header class="brand"><img class="wordmark" src="assets/brand-wordmark.svg" alt="The Butter Club"><span>AR v2.3</span></header>
 <div class="hero">
- <div class="badge">✦ &nbsp; HAVE A BUTTER DAY! &nbsp; ✦</div>
- <img class="hero-mascot" src="assets/mascot-hug.svg" alt="Butter Club mascot">
- <h1>The<br><strong>BUTTER CLUB</strong></h1>
- <p>ส่องแก้ว แล้วพบเพื่อนตัวจิ๋ว!</p>
+ <svg class="hero-star blue" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 0Q25 15 40 20Q25 25 20 40Q15 25 0 20Q15 15 20 0Z" fill="currentColor"/></svg>
+ <svg class="hero-star red" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 0Q25 15 40 20Q25 25 20 40Q15 25 0 20Q15 15 20 0Z" fill="currentColor"/></svg>
+ <img class="brand-seal" src="assets/brand-badge.webp" alt="It's always better with butter">
+ <div class="hero-copy"><p class="badge">A LITTLE MAGIC IN YOUR CUP</p><h1>HAVE A<br><span>BUTTER DAY!</span></h1><p>Meet your Butter buddy in AR.</p></div>
 </div>
-<div class="targets"><div><img src="assets/target-0.jpg"><span>01 · LOGO SIDE</span></div><div><img src="assets/target-1.jpg"><span>02 · MASCOT SIDE</span></div></div>
-<button id="start">เปิดกล้อง / Start AR</button><button id="preview" class="secondary">ดู Animation (ไม่ใช้กล้อง)</button><p class="credit">Created by Mushroom Studio Co., Ltd.</p></section>
+<div class="section-label">01 <span>SCAN YOUR CUP</span></div>
+<div class="targets"><a href="assets/target-0.jpg" target="_blank" rel="noopener"><img src="assets/target-0.jpg" alt="Butter Club printed logo"><span>Logo side<small>Tap to enlarge</small></span></a><a href="assets/target-1.jpg" target="_blank" rel="noopener"><img src="assets/target-1.jpg" alt="Butter Club printed mascot"><span>Mascot side<small>Tap to enlarge</small></span></a></div>
+<p class="target-help">Point the camera at either printed design.</p>
+<button id="start" class="menu-action"><span class="action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="4"/></svg></span><span>Start AR</span><span class="chevron">›</span></button>
+<button id="preview" class="secondary menu-action"><span class="action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l13 7-13 7z"/></svg></span><span>Animation Preview</span><span class="chevron">›</span></button>
+<div class="section-label world-label">02 <span>WORLD AR</span><small>Choose your character</small></div>
+<div class="world-choices">
+ <a class="world-link" id="world-hug" data-model="hug" aria-label="World AR: Croissant Hug"><img src="assets/mascot-hug.svg" alt="Croissant Hug"></a>
+ <a class="world-link" id="world-run" data-model="run" aria-label="World AR: Croissant Run"><img src="assets/mascot-run.svg" alt="Croissant Run"></a>
+</div>
+<p class="world-help">Place your Butter buddy anywhere.</p>
+<p id="world-support" hidden role="status"></p>
+<p class="credit">Created by Mushroom Studio Co., Ltd.<br>Camera access starts only when you tap Start AR.</p></section>
 <section id="stage" hidden>
  <video id="camera" muted playsinline autoplay></video>
  <div id="overlay"><div id="anchor"><div id="figure"><canvas id="mascot" role="img" aria-label="Animated Butter Club mascot"></canvas><div id="star1" class="spark">✧</div><div id="star2" class="spark">✦</div><div id="star3" class="spark">✧</div><div id="greeting">HAVE A<br>BUTTER DAY!</div></div></div></div>
  <div class="top"><button id="back" aria-label="Back">‹</button><div class="chip">THE BUTTER CLUB · AR</div><button id="flip" aria-label="Switch preview pose" hidden>↻</button></div>
  <div class="scan" id="scan"><i></i><i></i><i></i><i></i></div>
- <div class="status" id="status" aria-live="polite">กำลังเปิดกล้อง...</div><button id="tap" hidden>Tap me!</button>
+ <div class="status" id="status" aria-live="polite">Opening camera…</div><button id="tap" hidden>Tap me!</button>
  <div id="capture-dock" hidden aria-label="AR capture"><button id="record-video" type="button" aria-label="Start video recording"><i></i><span>REC</span></button><button id="shutter" type="button" aria-label="Tap to take photo, hold to record"><span></span></button><button id="last-capture" type="button" hidden>Last</button><div id="capture-hint">Tap for photo · Hold for video</div></div>
  <div id="rec-time" hidden role="status">● 0:00</div>
  <div id="capture-result" hidden role="dialog" aria-label="Save capture"><div id="capture-type"></div><video id="capture-preview" hidden controls playsinline preload="metadata"></video><div class="capture-actions"><button id="save-capture">Save to Photos</button><button id="download-capture">Download</button><button id="close-capture" aria-label="Close save prompt">×</button></div><div id="capture-note"></div></div>
- <div class="footer">MUSHROOM STUDIO · WebAR v2.2</div>
+ <div class="footer">MUSHROOM STUDIO · WebAR v2.3</div>
 </section>
-<script type="module" src="app.mjs?v=2.2"></script></body></html>
+<script type="module" src="app.mjs?v=2.3"></script><script type="module" src="world-ar.mjs?v=2.3"></script></body></html>
+

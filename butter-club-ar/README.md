@@ -47,3 +47,12 @@ The capture compositor uses one continuous perspective-correct GPU quad with pre
 
 ## v2.2 adaptive recording
 Requests up to 60 camera frames per second non-mandatorily. The recorder chooses 60 FPS if the recent live-render cadence averages at least 50 FPS and the camera rate (when reported) also supports it. Otherwise it uses 30 FPS. Append `?fps=60` to request 60 explicitly (falls back to 30 if unsupported), or `?fps=30` for 30. The encoder uses an explicit wall-clock frame timeline, holding earlier rendered images as necessary, and verifies the actual MP4 codec, dimensions, packet durations, frame count and total duration. The preview reports the selected encoded rate and approximate render rate honestly. Mascot layer rendering follows the chosen 30/60 cadence and pauses only while the MP4 finalizes, then resumes. Existing artwork, shape tracking, effect audio and seam-free composition are unchanged.
+
+
+## v2.3 — white UI and two World AR characters
+
+- Mobile-first English landing with The Butter Club pale-yellow/red/brown brand system, supplied circular badge, original artwork lettering, two original image targets, full-screen cover camera without scanning guides. Existing image tracker, tap interactions, sound effects, photo and adaptive 30/60 FPS recording remain intact.
+- Independent Croissant Hug and Croissant Run World AR buttons. iOS/iPadOS Safari opens the corresponding USDZ via Quick Look; compatible Android Chrome opens the corresponding GLB in Scene Viewer. Unsupported devices show a clear note.
+- Both models use the original vector art, a thin die-cut plane with plain yellow reverse and no extruded thickness, separate blinking eyes with alternating left/right gaze, and 18-second baked loops (normal, dance, pastry toss/fall/fade/reappear, angry with steam, return to idle). No forced camera/mic permission or GPS from the landing.
+- Native placement/rotate/scale gestures are provided by the system viewer; custom tap reactions, sounds and the web recorder remain in Image Target AR/Animation Preview.
+- Physical device validation remains required; browser checks cover mobile layouts, fake camera tracking and native file loading/rendering.

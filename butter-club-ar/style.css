@@ -29,3 +29,71 @@
 #mascot{left:-160px;top:-148px;width:580px;height:680px;max-width:none;object-fit:fill;pointer-events:none}
 
 #capture-preview{display:block;width:100%;height:min(32dvh,260px);object-fit:contain;background:#111;border-radius:12px;margin:8px auto 0}#capture-preview[hidden]{display:none!important} #capture-result{max-height:75dvh;overflow:auto}
+
+
+/* v2.3: consistent clean OONOON-style entry; keep full-screen AR and recorder. */
+:root{color-scheme:only light;background:#fff;color:#1c1b17;--yellow:#f6bf25}
+html,body{background:#fff;margin:0;min-height:100%;-webkit-text-size-adjust:100%}
+#welcome{max-width:510px;background:#fff;padding:18px 24px max(20px,env(safe-area-inset-bottom));min-height:100dvh;text-align:left}
+.brand{font-size:11px;color:#171717;letter-spacing:.13em;border-bottom:1px solid #ececec;padding:0 0 10px;margin-bottom:9px}.brand span{border:none;background:#f8f8f8;color:#555;font-size:10px;letter-spacing:0;padding:6px 10px}
+.hero{text-align:center;margin:0;padding:4px 0 15px}.badge{font-size:9px;font-style:normal;color:#8a6a17;letter-spacing:.18em;font-weight:850}
+.hero-mascot{display:block;width:min(46vw,186px);height:clamp(110px,21svh,164px);object-fit:contain;margin:5px auto}
+.hero h1{font-size:clamp(27px,7.5vw,36px);font-weight:900;line-height:1.1;letter-spacing:-.045em;color:#1c1b17}
+.hero p{color:#6b6a62;line-height:1.4;font-size:13px;margin:8px 0 0}
+.section-label{color:#79776d;font-size:10px;font-weight:800;letter-spacing:.14em;margin:0 0 8px 2px}
+.targets{gap:10px;margin:0}.targets a{background:#fff;border:1px solid #e9e5d9;border-radius:15px;display:flex;align-items:center;gap:8px;padding:8px;text-decoration:none;color:#222;min-width:0}
+.targets img{background:#fff;width:50px;height:60px;object-fit:contain;border-radius:7px;flex-shrink:0}
+.targets span{font-size:12px;letter-spacing:0;line-height:1.25;text-align:left}
+.target-help{font-size:11px;color:#777;margin:7px 2px 12px}
+.menu-action{display:grid;grid-template-columns:24px 1fr 20px;align-items:center;gap:8px;text-align:left;min-height:50px;width:100%;border-radius:14px;padding:10px 14px!important;font-size:15px;box-shadow:none!important;border:1px solid #e4e4e4}
+#welcome #start{background:#f6bf25;color:#171717;border-color:#f6bf25}
+#welcome #preview{margin:8px 0 0;background:#fff;color:#171717}
+.action-icon{font-size:21px;text-align:center;line-height:1}.chevron{font-size:21px;text-align:right;line-height:1}
+.world-label{margin-top:16px}.world-choices{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.world-link{display:flex;align-items:center;justify-content:center;gap:8px;min-height:66px;border:1px solid #e5e2db;border-radius:14px;color:#171717;text-decoration:none;font-weight:750;font-size:12px;padding:8px}
+.world-link img{width:36px;height:46px;object-fit:contain}.world-link::after{content:'Croissant Hug';line-height:1.3}.world-link[data-model=run]::after{content:'Croissant Run'}
+#world-support{font-size:12px;color:#555;line-height:1.5;margin:8px 2px}
+.credit{font-size:11px;color:#777;text-align:center;line-height:1.55;margin:13px 0 0}
+#stage{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh;min-height:0;max-height:none;border:0!important;border-radius:0!important;padding:0!important}
+#camera{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center}
+#scan{display:none!important}
+@media(max-width:360px){#welcome{padding-inline:16px}.targets a{gap:5px}.targets img{width:43px;height:52px}.world-link{gap:6px;font-size:11px}}
+
+/* The Butter Club brand system: butter cream, tomato red, cocoa brown and blue accents. */
+:root{--butter-cream:#fff5a4;--butter-paper:#fffbee;--butter-red:#ec534f;--butter-brown:#79502e;--butter-ink:#29211b;--butter-blue:#87c9e5;background:#fff;color:var(--butter-ink)}
+#welcome{padding:14px 20px max(18px,env(safe-area-inset-bottom));max-width:510px;background:#fff}
+.brand{border:0;padding:0 0 12px;margin:0;min-height:38px;justify-content:space-between}
+.brand .wordmark{display:block;max-width:68%;width:202px;height:29px;object-fit:contain;object-position:left}
+.brand span{background:#fff7ca;border:1px solid #eedca7;color:#79502e;font-weight:800;font-size:10px}
+.hero{position:relative;overflow:hidden;background:var(--butter-cream);border:1px solid #f5e49b;border-radius:23px;display:grid;grid-template-columns:118px 1fr;gap:13px;align-items:center;padding:20px 14px;text-align:left;margin:0 0 18px;isolation:isolate;min-height:163px}
+.hero::before{content:'';position:absolute;z-index:-1;inset:auto -52px -80px auto;width:185px;height:185px;border:28px solid #fff9d1;border-radius:50%}
+.hero .brand-seal{width:115px;height:115px;display:block;object-fit:contain;border-radius:50%;transform:rotate(-7deg);border:2px solid var(--butter-ink);background:#fff}
+.hero-copy{position:relative;z-index:1}
+.hero .badge{font-weight:900;color:#79502e;font-size:8px;letter-spacing:.09em;margin:0 0 6px;line-height:1.3}
+.hero h1{font-family:system-ui,-apple-system,"Arial Black",sans-serif;font-size:clamp(21px,6vw,30px);line-height:.97;color:#32221b;letter-spacing:-.05em;font-weight:1000;margin:0;white-space:nowrap}
+.hero h1 span{color:#b43b32}
+.hero-copy p:last-child{margin:9px 0 0;font-size:11px;color:#4e3f2c;line-height:1.38;font-weight:600}
+.hero-star{position:absolute;z-index:-1;width:27px;height:27px}.hero-star.blue{color:#79c8e5;right:9px;top:8px;transform:rotate(15deg)}.hero-star.red{color:#ed5c52;left:12px;bottom:6px;width:20px;height:20px;transform:rotate(-9deg)}
+.section-label{display:flex;align-items:center;gap:6px;font-size:10px;letter-spacing:.12em;color:#b53c32;margin:0 0 8px 2px;font-weight:950}
+.section-label span{color:#3b2b20;font-size:12px;letter-spacing:.09em}.section-label small{margin-left:auto;color:#79502e;font-size:10px;letter-spacing:0;font-weight:650}
+.targets{gap:9px}.targets a{padding:8px;background:#fffaf0;border:1px solid #ecdec1;border-radius:15px;color:var(--butter-ink);gap:8px;min-height:74px}
+.targets img{height:56px;width:57px;background:white;border-radius:10px}.targets span{font-weight:850;font-size:12px;white-space:normal;color:#30231d}
+.targets small{display:block;font-size:9px;font-weight:500;color:#8a6c50;margin-top:4px;letter-spacing:0}
+.target-help{font-size:11px;color:#79644a;margin:7px 2px 11px;line-height:1.3}
+#welcome #start{background:var(--butter-red);border:2px solid #b83b33;color:#251b17;font-weight:900;min-height:52px;font-size:16px}
+#welcome #start .action-icon{background:#fff8ce;border-radius:9px;color:#30241c;padding:4px}
+#welcome #preview{background:#fff;border:1.5px solid #bfa483;color:#3f2b20;font-weight:850}
+.menu-action{border-radius:14px;grid-template-columns:30px 1fr 17px;gap:10px;font-size:14px;min-height:49px}
+.action-icon{width:27px;height:27px;display:grid;place-items:center}.action-icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.world-label{margin-top:19px}
+.world-choices{gap:10px}
+.world-link{background:#fff5b5;border:1.5px solid #d5bd70;min-height:78px;border-radius:16px;padding:8px;justify-content:flex-start;color:#3c2a20;font-weight:900;font-size:12px}
+.world-link[data-model=run]{background:#e8f7fc;border-color:#accfdc}
+.world-link img{width:50px;height:60px;object-fit:contain;flex-shrink:0}
+.world-link::after{content:'Croissant Hug  ›';font-size:12px;text-align:left}.world-link[data-model=run]::after{content:'Croissant Run  ›'}
+.world-help{font-size:11px;margin:7px 2px 0;color:#79644a}.credit{font-size:10px;color:#8a7560;margin:15px 0 0;line-height:1.5}
+#welcome button:active,#welcome a:active{transform:scale(.985)}
+a:focus-visible,button:focus-visible{outline:3px solid #79502e;outline-offset:3px}
+.preview-bg{background:radial-gradient(ellipse at center,#fff5a4,#efe196)!important}
+#tap{background:#fff5a4;color:#32221b;font-weight:850}.capture-actions button{background:#fff5a4;color:#32221b}
+@media(max-width:360px){#welcome{padding-inline:15px}.hero{grid-template-columns:96px 1fr;gap:10px;padding:16px 11px;min-height:150px}.hero .brand-seal{width:96px;height:96px}.hero h1{font-size:clamp(20px,6.2vw,24px)}.hero .badge{font-size:7px}.targets a{gap:5px}.targets img{width:43px;height:51px}.targets span{font-size:11px}.world-link img{width:42px;height:54px}.world-link::after{font-size:11px}.world-link[data-model=run]::after{font-size:11px}}
