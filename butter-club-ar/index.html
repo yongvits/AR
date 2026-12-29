@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#f3e5aa"><title>The Butter Club · Mushroom AR</title><meta name="description" content="Have a Butter Day! Scan either side of the cup."><link rel="stylesheet" href="style.css?v=1.2"></head>
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#f3e5aa"><title>The Butter Club · Mushroom AR</title><meta name="description" content="Have a Butter Day! Scan either side of the cup."><link rel="stylesheet" href="style.css?v=1.3"></head>
 <body>
 <section id="welcome">
 <div class="brand">MUSHROOM STUDIO <span>AR DEMO</span></div>
@@ -12,10 +12,13 @@
 <button id="start">เปิดกล้อง / Start AR</button><button id="preview" class="secondary">ดู Animation (ไม่ใช้กล้อง)</button><p class="credit">Created by Mushroom Studio Co., Ltd.</p></section>
 <section id="stage" hidden>
  <video id="camera" muted playsinline autoplay></video>
- <div id="overlay"><div id="anchor"><div id="figure"><img id="mascot" src="assets/mascot-hug.svg" alt=""><div id="star1" class="spark">✧</div><div id="star2" class="spark">✦</div><div id="star3" class="spark">✧</div><div id="greeting">HAVE A<br>BUTTER DAY!</div></div></div></div>
+ <div id="overlay"><div id="anchor"><div id="figure"><canvas id="mascot" role="img" aria-label="Animated Butter Club mascot"></canvas><div id="star1" class="spark">✧</div><div id="star2" class="spark">✦</div><div id="star3" class="spark">✧</div><div id="greeting">HAVE A<br>BUTTER DAY!</div></div></div></div>
  <div class="top"><button id="back" aria-label="Back">‹</button><div class="chip">THE BUTTER CLUB · AR</div><button id="flip" aria-label="Switch preview pose" hidden>↻</button></div>
  <div class="scan" id="scan"><i></i><i></i><i></i><i></i></div>
  <div class="status" id="status" aria-live="polite">กำลังเปิดกล้อง...</div><button id="tap" hidden>Tap me!</button>
- <div class="footer">MUSHROOM STUDIO · WebAR v1.2</div>
+ <div id="capture-dock" hidden aria-label="AR capture"><button id="record-video" type="button" aria-label="Start video recording"><i></i><span>REC</span></button><button id="shutter" type="button" aria-label="Tap to take photo, hold to record"><span></span></button><button id="last-capture" type="button" hidden>Last</button><div id="capture-hint">Tap for photo · Hold for video</div></div>
+ <div id="rec-time" hidden role="status">● 0:00</div>
+ <div id="capture-result" hidden role="dialog" aria-label="Save capture"><div id="capture-type"></div><div class="capture-actions"><button id="save-capture">Save to Photos</button><button id="download-capture">Download</button><button id="close-capture" aria-label="Close save prompt">×</button></div><div id="capture-note"></div></div>
+ <div class="footer">MUSHROOM STUDIO · WebAR v1.3</div>
 </section>
-<script type="module" src="app.mjs?v=1.2"></script></body></html>
+<script type="module" src="app.mjs?v=1.3"></script></body></html>

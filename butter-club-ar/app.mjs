@@ -1,8 +1,12 @@
-import {artQuad,cssQuad,smoothQuad} from './pose-geometry.mjs?v=1.2';
+import {MascotAnimator} from './mascot-animation.mjs?v=1.3';
+import {ARCapture} from './capture.mjs?v=1.3';
+import {artQuad,cssQuad,smoothQuad,predictQuad} from './pose-geometry.mjs?v=1.3';
 const $=id=>document.getElementById(id);
 const stage=$('stage'),intro=$('welcome'),video=$('camera'),anchor=$('anchor'),mascot=$('mascot'),status=$('status'),scan=$('scan'),tap=$('tap');
+const animator=new MascotAnimator(mascot,$('greeting'));animator.load.catch(e=>console.warn('mascot layers',e));
+const capture=new ARCapture({stage,video,anchor,mascot,figure:$('figure'),greeting:$('greeting')});
 const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
-let lastPlaceTime=0;
+let lastPlaceTime=0,lastVideoTime=-1,poseSample=null,previousSample=null;
 let worker,ready=false,busy=false,stream=null,live=false,preview=false,session=0,lastSend=0,lastSeen=0,lastPose=null,shown=null,targetId=-1,raf=0,frameSize=null,previewId=0,clickCount=0,clickTime=0;
 const poses=['assets/mascot-run.svg','assets/mascot-hug.svg'];
 const dims=[[420,359],[393,480]];
@@ -12,11 +16,11 @@ async function pixels(src,w,h){
 async function init(){
  if(worker&&ready)return;
  if(worker)worker.terminate();
- worker=new Worker('./tracker-worker.js?v=1.2');ready=false;
+ worker=new Worker('./tracker-worker.js?v=1.3');ready=false;
  worker.onmessage=e=>{
   const d=e.data;
   if(d.type==='ready'){ready=true;if(live)status.textContent='ส่องโลโก้ด้านใดด้านหนึ่งของแก้ว';}
-  else if(d.type==='result'){busy=false;if(!live||preview)return;if(d.pose){lastPose=d.pose;lastSeen=performance.now();showTarget(d.pose.id);status.textContent=d.pose.id===0?'Have a Butter Day! ✦':'Butter Up! ✦';scan.hidden=true;tap.hidden=false;}}
+  else if(d.type==='result'){busy=false;if(!live||preview)return;if(d.pose){lastPose=d.pose;lastSeen=performance.now();showTarget(d.pose.id);const q=artQuad(d.pose,frameSize,stage.getBoundingClientRect());if(q){previousSample=poseSample;poseSample={quad:q,time:d.time,received:lastSeen};}status.textContent=d.pose.id===0?'Have a Butter Day! ✦':'Butter Up! ✦';scan.hidden=true;tap.hidden=false;}}
   else if(d.type==='error'){busy=false;console.warn('tracker',d.message);}
  };
  worker.onerror=e=>{busy=false;ready=false;status.textContent='ระบบสแกนขัดข้อง ลองเปิดใหม่อีกครั้ง';console.error(e.message)};
@@ -25,11 +29,12 @@ async function init(){
 }
 function showTarget(id){
  if(targetId===id&&anchor.classList.contains('visible'))return;
- targetId=id;shown=null;lastPlaceTime=0;mascot.src=poses[id];anchor.classList.remove('pop','cheer');void anchor.offsetWidth;anchor.classList.add('visible','pop');
+ targetId=id;shown=null;lastPlaceTime=0;poseSample=previousSample=null;mascot.dataset.pose=poses[id];animator.setTarget(id);anchor.classList.remove('pop','cheer');void anchor.offsetWidth;anchor.classList.add('visible','pop');
 }
-function hideTarget(){targetId=-1;anchor.classList.remove('visible','pop','cheer');tap.hidden=true;shown=null;}
+function hideTarget(){targetId=-1;anchor.classList.remove('visible','pop','cheer');tap.hidden=true;animator.stop();shown=null;poseSample=previousSample=null;}
 function place(p,t){
- const goal=artQuad(p,frameSize,stage.getBoundingClientRect());
+ const raw=artQuad(p,frameSize,stage.getBoundingClientRect());
+ const goal=raw&&poseSample?predictQuad(raw,previousSample,t,poseSample.received,poseSample.time):raw;
  if(!goal)return;
  const dt=lastPlaceTime?Math.min(.1,(t-lastPlaceTime)/1000):1/30;lastPlaceTime=t;
  const span=Math.hypot(goal[1].x-goal[0].x,goal[1].y-goal[0].y);
@@ -39,13 +44,13 @@ function place(p,t){
 function tick(t){
  if(!live)return;
  if(preview){raf=requestAnimationFrame(tick);return;}
- if(video.readyState>=2&&ready&&!busy&&t-lastSend>=(lastPose?29:55)){
+ if(video.readyState>=2&&ready&&!busy&&video.currentTime!==lastVideoTime&&t-lastSend>=(lastPose?19:55)){
   let vw=video.videoWidth,vh=video.videoHeight;
   let f=540/Math.max(1,Math.min(vw,vh)),w=Math.min(720,Math.round(vw*f)),h=Math.min(960,Math.round(vh*f));
   // Preserve aspect ratio for any orientation, capped at 960px.
   const s=Math.min(540/Math.min(vw,vh),960/Math.max(vw,vh));w=Math.max(1,Math.round(vw*s));h=Math.max(1,Math.round(vh*s));
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;worker.postMessage({type:'reset'});lastPose=null;hideTarget();}
-  frameSize={w,h};ctx.drawImage(video,0,0,w,h);
+  frameSize={w,h};lastVideoTime=video.currentTime;ctx.drawImage(video,0,0,w,h);
   const frame=ctx.getImageData(0,0,w,h);busy=true;lastSend=t;
   worker.postMessage({type:'frame',data:frame.data.buffer,w,h,time:t},[frame.data.buffer]);
  }
@@ -53,7 +58,7 @@ function tick(t){
  else if(lastPose){lastPose=null;hideTarget();scan.hidden=false;status.textContent='ส่องโลโก้บนแก้วอีกครั้ง';}
  raf=requestAnimationFrame(tick);
 }
-function enter(isPreview){session++;intro.hidden=true;stage.hidden=false;live=true;preview=isPreview;stage.classList.toggle('preview-bg',preview);video.hidden=preview;scan.hidden=preview;$('flip').hidden=!preview;status.textContent=preview?'Preview animation · แตะเพื่อกระโดด':'กำลังเปิดกล้อง...';}
+function enter(isPreview){session++;intro.hidden=true;stage.hidden=false;live=true;preview=isPreview;stage.classList.toggle('preview-bg',preview);video.hidden=preview;scan.hidden=preview;capture.enable(!preview);$('flip').hidden=!preview;status.textContent=preview?'Preview animation · แตะเพื่อกระโดด':'กำลังเปิดกล้อง...';}
 function displayPreview(){
  enter(true);previewId=1;showTarget(previewId);tap.hidden=false;
  function update(){if(!preview||!live)return;const w=stage.clientWidth,h=stage.clientHeight,s=Math.min(w*.72/260,h*.53/320);anchor.style.transform='translate3d('+w*.5+'px,'+h*.69+'px,0) scale('+s+') translate(-130px,-320px)';}
@@ -65,11 +70,11 @@ async function start(){
   if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera unavailable: HTTPS required');
   const result=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}}});
   if(token!==session||!live||preview){result.getTracks().forEach(t=>t.stop());return;}
-  stream=result;video.srcObject=stream;await video.play();status.textContent='กำลังเตรียม Image Target...';await init();
+  stream=result;lastVideoTime=-1;video.srcObject=stream;await video.play();status.textContent='กำลังเตรียม Image Target...';await init();
   if(token===session&&live)raf=requestAnimationFrame(tick);
  }catch(e){status.textContent='เปิดกล้องไม่ได้ ลองอนุญาตกล้องแล้วเริ่มใหม่';console.warn(e);}
 }
-function stop(){session++;live=false;preview=false;ready=false;busy=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;if(worker)worker.terminate();worker=null;lastPose=null;hideTarget();intro.hidden=false;stage.hidden=true;}
-function cheer(){if(targetId<0)return;anchor.classList.remove('pop','cheer');void anchor.offsetWidth;anchor.classList.add('cheer');}
+function stop(){capture.disable();animator.stop();session++;live=false;preview=false;ready=false;busy=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;if(worker)worker.terminate();worker=null;lastPose=null;hideTarget();intro.hidden=false;stage.hidden=true;}
+function cheer(){if(targetId<0)return;const kind=animator.action();if(!kind)return;anchor.classList.remove('pop','cheer');void anchor.offsetWidth;anchor.classList.add('cheer');}
 $('start').onclick=start;$('preview').onclick=displayPreview;$('back').onclick=stop;$('flip').onclick=()=>{previewId=1-previewId;showTarget(previewId)};tap.onclick=cheer;stage.addEventListener('pointerup',e=>{if(!e.target.closest('button')&&targetId>=0)cheer()});
 window.addEventListener('pagehide',stop);

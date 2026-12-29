@@ -31,7 +31,7 @@ function points(m,H,id,tw,th,w,h,seed){
  }
  list.sort((a,b)=>b.score-a.score);const result=[],sep=Math.max(6,Math.min(maxX-minX,maxY-minY)*.075),bins=new Uint8Array(16);
  for(const k of list){const ix=clamp(Math.floor(k.q.x/tw*4),0,3),iy=clamp(Math.floor(k.q.y/th*4),0,3),bin=iy*4+ix;
-   if(bins[bin]>=6||result.some(p=>Math.hypot(p.x-k.x,p.y-k.y)<sep))continue;result.push(k);bins[bin]++;if(result.length>=54)break;
+   if(bins[bin]>=6||result.some(p=>Math.hypot(p.x-k.x,p.y-k.y)<sep))continue;result.push(k);bins[bin]++;if(result.length>=44)break;
  }return result;
 }
 function simFit(before,after){
@@ -72,15 +72,16 @@ class LocalPoseFlow{
   if(!this.pose||!this.prev||w!==this.w||h!==this.h||this.pts.length<7)return null;
   const old=this.pose,[tw,th]=old.id===0?[420,359]:[393,480],p=this.pyr(data,w,h),n=this.pts.length,a=new Float32Array(n*2),b=new Float32Array(n*2),back=new Float32Array(n*2),ok=new Uint8Array(n),ok2=new Uint8Array(n);
   for(let i=0;i<n;i++){a[i*2]=this.pts[i].x;a[i*2+1]=this.pts[i].y}
-  J.optical_flow_lk.track(this.prev,p,a,b,n,21,28,ok,.01,.001);J.optical_flow_lk.track(p,this.prev,b,back,n,21,28,ok2,.01,.001);
+  J.optical_flow_lk.track(this.prev,p,a,b,n,21,24,ok,.01,.001);J.optical_flow_lk.track(p,this.prev,b,back,n,21,24,ok2,.01,.001);
   const from=[],to=[],oldPts=[],newPts=[];
   for(let i=0;i<n;i++)if(ok[i]&&ok2[i]&&Math.hypot(a[i*2]-back[i*2],a[i*2+1]-back[i*2+1])<1.65&&b[i*2]>5&&b[i*2]<w-5&&b[i*2+1]>5&&b[i*2+1]<h-5){
    let q=this.pts[i];from.push(q.q);to.push({x:b[i*2],y:b[i*2+1]});oldPts.push({x:q.x,y:q.y});newPts.push({x:b[i*2],y:b[i*2+1],q:q.q});}
   this.prev=p;this.frame++;
   if(to.length<7){this.pts=[];return null}
   let result=K.estimate(from,to,tw,th,w,h);
-  const sf=simFit(oldPts,to);
-  if(result&&sane(result.H,old.H,tw,th,w,h)&&result.inliers>=13&&result.coverage>.12){
+  const projectiveOK=result&&sane(result.H,old.H,tw,th,w,h)&&result.inliers>=13&&result.coverage>.12;
+  const sf=projectiveOK?null:simFit(oldPts,to);
+  if(projectiveOK){
     this.pose={...old,H:result.H,inliers:result.inliers,confidence:result.confidence,mode:'LOCAL_PROJECTIVE'};
     this.pts=result.from.map((q,i)=>({x:result.to[i].x,y:result.to[i].y,q}));
   }else if(sf){
@@ -90,7 +91,7 @@ class LocalPoseFlow{
   }else{this.pts=[];return null}
   // Reseed nearby current features at stable world coordinates without
   // returning to the coarse detector, avoiding periodic pose jumps.
-  if(this.pts.length<18||this.frame%12===0){
+  if(this.pts.length<15||this.frame%20===0){
    let fresh=points(this.matrix,this.pose.H,old.id,tw,th,w,h,this.pose.seed);
    if(fresh.length>=12)this.pts=fresh;
   }

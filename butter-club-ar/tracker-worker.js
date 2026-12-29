@@ -1,5 +1,5 @@
 self.window=self;
-importScripts('jsfeat.js','tracker-kernel.js','shape-templates.js?v=1.2','shape-tracker.js?v=1.2','pose-flow.js?v=1.2');
+importScripts('jsfeat.js','tracker-kernel.js','shape-templates.js?v=1.3','shape-tracker.js?v=1.3','pose-flow.js?v=1.3');
 let targets=[],locked=null,lastConfirm=-Infinity,lastCheck=-Infinity,flow=new LocalPoseFlow();
 function ink(data){
  const m=new Uint8Array(data.length);
@@ -64,7 +64,7 @@ self.onmessage=e=>{
   const tracked=flow.step(data,w,h);
   if(tracked){
    best=tracked;
-   if(now-lastCheck>=220){
+   if(now-lastCheck>=260){
     lastCheck=now;const verified=confirm(data,w,h,tracked);
     if(verified){lastConfirm=now;best=verified;flow.pose=verified;}
    }

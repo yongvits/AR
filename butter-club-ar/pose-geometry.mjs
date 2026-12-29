@@ -1,4 +1,4 @@
-import {homography,projectPoint} from './tracker-math.js?v=1.2';
+import {homography,projectPoint} from './tracker-math.js?v=1.3';
 export const ART_W=260,ART_H=320;
 export const localCorners=[{x:0,y:0},{x:ART_W,y:0},{x:ART_W,y:ART_H},{x:0,y:ART_H}];
 const dims=[[420,359],[393,480]];
@@ -31,7 +31,17 @@ export function smoothQuad(current,target,dt,span){
  if(!current)return target.map(q=>({...q}));
  const distance=Math.sqrt(current.reduce((s,q,i)=>s+(target[i].x-q.x)**2+(target[i].y-q.y)**2,0)/4);
  const motion=Math.max(0,Math.min(1,(distance-1.3)/Math.max(8,span*.045)));
- const tau=.08-(.062*motion);
+ const tau=.050-(.037*motion);
  const a=1-Math.exp(-Math.min(.1,Math.max(.001,dt))/tau);
  return current.map((q,i)=>({x:q.x+(target[i].x-q.x)*a,y:q.y+(target[i].y-q.y)*a}));
+}
+
+// Small, bounded prediction for the actual capture-to-display delay. It
+// disappears when motion stops, and never predicts a lost target.
+export function predictQuad(current,previous,now,received,captured){
+ if(!previous||!current||!(captured>previous.time)||captured-previous.time>180||now-received>120)return current;
+ const dt=captured-previous.time,span=Math.hypot(current[1].x-current[0].x,current[1].y-current[0].y);
+ const horizon=Math.max(0,Math.min(55,now-captured+8));
+ const max=Math.max(3,span*.055);
+ return current.map((q,i)=>{let dx=(q.x-previous.quad[i].x)*horizon/dt,dy=(q.y-previous.quad[i].y)*horizon/dt;const n=Math.hypot(dx,dy);if(n<1.5)return q;if(n>max){dx*=max/n;dy*=max/n}return {x:q.x+dx,y:q.y+dy}});
 }

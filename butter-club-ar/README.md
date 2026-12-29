@@ -1,14 +1,19 @@
-# The Butter Club · Mushroom WebAR v1.2
+# The Butter Club · Mushroom WebAR v1.3
 
 Standalone mobile WebAR demo, built from the two cup-side photographs and two colored mascot artwork references supplied by the owner. Cropped logo areas and their cream-ink masks are the only scan inputs; the full reference photographs and the test captures are not deployed.
 
 - Two independent image targets (wordmark and mascot).
 - Camera starts with explicit permission and stops on Back. All frames stay on-device.
 - Live target recognition uses JSFeat/MushroomTracker feature matching, homography and optical flow; a multi-view shape matcher also recognizes pale ink on curved, partially empty cups. It uses small anonymous silhouette grids from supplied references and never publishes the full camera recording.
-- The original design is traced as animated layered SVG (2.5D): two poses, head bob, blink, croissant bounce, jump on tap.
+- The original design is traced as layered 2.5D vector artwork; the interactive canvas mascot has two poses, idle motion, blinking and three tap-triggered actions.
 - Camera-free preview is included.
 - Intended for HTTPS / GitHub Pages. Tested using simulated camera frames; physical iPhone scan accuracy remains to be validated.
 - JSFeat MIT and the existing Mushroom tracker are reused from this repository.
 
 ## v1.2 tracking
 Initial acquisition supports central wordmark regions, multiple ink/contrast masks and both targets. Local Lucas–Kanade feature flow measures frame-to-frame position, scale, rotation and projective deformation. A fixed marker-relative homography projects the artwork (no screen-size clamping), and printed-ink verification limits stale locks. The new green-cup photo was initially used as a held-out test, then the requested U–T / lower-row crop was reduced to an anonymous silhouette grid. No photograph or camera recording is published by this update. Physical camera performance still requires user validation.
+
+## v1.3 interactive mascot and capture
+Tap the character to cycle through a croissant toss and catch, dance, and heart jump. Idle eyes and limbs move independently. A padded animation canvas keeps the airborne pastry visible. The photo shutter captures JPEG; hold the shutter or use REC to record a silent video of the composite camera and augmented scene (no controls). Recording requests 30 fps and prefers MP4 on Safari; actual format and frame rate depend on the browser and device. Share or download the result; iOS Photos saving is through the system share sheet where supported. Capture uses only local camera frames and does not request microphone access.
+
+Tracking uses fewer feature candidates, avoids an unnecessary fallback calculation and ignores duplicate camera frames; adaptive pose filtering and bounded prediction reduce follow delay. Simulated camera testing is not a substitute for live iPhone validation.
