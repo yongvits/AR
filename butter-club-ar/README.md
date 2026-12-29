@@ -75,3 +75,7 @@ The header uses a transparent vector trace of the supplied original upright bold
 ## v2.3.4 — three repeats per action, stationary caption
 
 Both World AR models use the original Scan action timing: three 2.5s idle loops, three 2.2s dances, three 3.4s croissant tosses, three 3.1s angry steam reactions and three 1.867s heart reactions (39.2s total). The mascot's world anchor stays in place with local floating body/limb motion. HAVE A BUTTER DAY! is a single static sibling of the moving mascot, always visible and independent of its motions. The pastry falls, fades through eight opacity levels and reappears in its held position on all three tosses. Image Target Scan controls, recording and responsive design remain unchanged.
+
+## v2.3.5 — one pastry toss, independent letters, seamless trousers
+
+The mascot remains anchored and repeats idle, dance, anger and hearts three times each. The croissant is tossed once per complete 32.4-second sequence. A single pastry transform owns every opacity state, using 32-step frame-sampled ease-in/out material levels (only the visible state is enabled), so it falls, dissolves and materializes back in the hand without another body or pastry position swap. The trouser/torso rig now uses a centered waist pivot, concealed matching-blue overlap extension and separated layer depths to avoid holes. HAVE A BUTTER DAY! is split into 15 original letter silhouettes; each holds its own anchored X/Z position and oscillates vertically with staggered 70ms delay. Scan AR and responsive landing stay intact.
