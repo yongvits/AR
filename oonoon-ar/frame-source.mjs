@@ -11,13 +11,15 @@ export function makeCupFrameSource(template,cameraCanvas){
   if(!video?.videoWidth||!video.videoHeight||video.readyState<2||!w||!h)return null;
   const old=tracker.sample(now);
   if(screenW!==w||screenH!==h){reset();screenW=w;screenH=h;}
-  if(video.currentTime===lastVideo||(now-lastRead<(old?14:60)))return scaled(tracker.sample(now),w,h);
-  lastRead=now;lastVideo=video.currentTime;
+  if(video.currentTime===lastVideo||(old?.opacity>0&&now-lastRead<14))return scaled(tracker.sample(now),w,h);
+  lastVideo=video.currentTime;
   const vw=video.videoWidth,vh=video.videoHeight,cover=Math.max(w/vw,h/vh),sw=w/cover,sh=h/cover;
   const r=Math.min(devicePixelRatio||1,1.5,1080/Math.max(w,h));
   const cw=Math.max(1,Math.round(w*r)),ch=Math.max(1,Math.round(h*r));
   if(cameraCanvas.width!==cw||cameraCanvas.height!==ch){cameraCanvas.width=cw;cameraCanvas.height=ch;}
-  cc.drawImage(video,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,cw,ch);
+  cc.drawImage(video,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,cw,ch);cameraCanvas.hidden=false;
+  if(!old?.opacity&&now-lastRead<60)return scaled(tracker.sample(now),w,h);
+  lastRead=now;
   const factor=420/Math.max(w,h);
   ww=Math.max(1,Math.round(w*factor));hh=Math.max(1,Math.round(h*factor));
   if(sample.width!==ww||sample.height!==hh){sample.width=ww;sample.height=hh;}

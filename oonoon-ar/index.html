@@ -4,7 +4,7 @@
 <meta property="og:site_name" content="Mushroom AR">
 <meta property="og:title" content="OONOON น้ำเต้าหู้ · Mushroom AR">
 <meta property="og:description" content="ส่องโลโก้บนแก้วน้ำเต้าหู้หรือโปสการ์ด แล้วพบเจ้าหู้ OONOON ในโลก AR">
-<meta property="og:url" content="https://yongvits.github.io/AR/oonoon-ar/?v=1.1">
+<meta property="og:url" content="https://yongvits.github.io/AR/oonoon-ar/?v=1.2">
 <meta property="og:image" content="https://yongvits.github.io/AR/oonoon-ar/share-oonoon-v133.jpg">
 <meta property="og:image:secure_url" content="https://yongvits.github.io/AR/oonoon-ar/share-oonoon-v133.jpg">
 <meta property="og:image:type" content="image/jpeg">
@@ -16,7 +16,7 @@
 <meta name="twitter:description" content="ส่องโลโก้บนแก้วน้ำเต้าหู้หรือโปสการ์ด แล้วพบเจ้าหู้ OONOON ในโลก AR">
 <meta name="twitter:image" content="https://yongvits.github.io/AR/oonoon-ar/share-oonoon-v133.jpg">
 <link rel="image_src" href="https://yongvits.github.io/AR/oonoon-ar/share-oonoon-v133.jpg">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ffffff"><meta name="color-scheme" content="only light"><title>OONOON น้ำเต้าหู้ · Mushroom AR</title><meta name="apple-mobile-web-app-title" content="OONOON"><link rel="icon" href="./oonoon-icon.png"><link rel="apple-touch-icon" sizes="180x180" href="./oonoon-icon.png"><link rel="stylesheet" href="./capture.css?v=1.1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ffffff"><meta name="color-scheme" content="only light"><title>OONOON น้ำเต้าหู้ · Mushroom AR</title><meta name="apple-mobile-web-app-title" content="OONOON"><link rel="icon" href="./oonoon-icon.png"><link rel="apple-touch-icon" sizes="180x180" href="./oonoon-icon.png"><link rel="stylesheet" href="./capture.css?v=1.2">
 <style>
 :root {color-scheme:only light;background:#fff;color:#161616;font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif;--yellow:#f6bf25;--ink:#171717}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#fff;color:var(--ink)}
@@ -66,13 +66,23 @@ body:has(.stage.live),body:has(.stage.preview-full){overflow:hidden;background:#
 #stage.preview-full .hint{bottom:calc(35px + env(safe-area-inset-bottom));left:12px;right:12px}
 @media(max-height:720px){main{padding-top:14px;padding-inline:18px}header{margin-bottom:10px}.hero-mascot{height:clamp(110px,21svh,155px)}.hero-card h1{font-size:27px}.target-card{padding:10px 12px;margin-bottom:12px}.target-card img{height:94px;width:78px}.foot{margin-top:10px}}
 @media(max-width:360px){main{padding-inline:16px}#reset-view{right:8px;padding:0 8px;font-size:12px}.target-card{gap:10px}.hero-card h1{font-size:26px}}
+
+.world-link{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:49px;margin:8px 0;border:1px solid #dedede;border-radius:14px;color:#171717;background:#fff;text-decoration:none;font-size:15px;font-weight:750}
+.world-link img{width:24px;height:24px;object-fit:contain}
+.world-link::after{content:"วางในโลกจริง / World AR"}
+#world-support{font-size:12px;line-height:1.5;color:#555;margin:5px 0}
+#world-support a{color:#6b4a00}
+#stage.live{position:fixed!important;inset:0!important;width:100vw!important;height:var(--camera-h,100dvh)!important;min-height:0!important;max-width:none!important;padding:0!important;border:0!important;border-radius:0!important;background:#111!important}
+#stage.live > #video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;opacity:0;pointer-events:none}
+#stage.live > #paired-camera{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:fill!important}
+#stage.live #art{position:absolute!important;inset:0!important;width:100%!important;height:100%!important}
 </style>
-<main><section id="welcome"><header><span class="name">MUSHROOM STUDIO</span><span class="pill">AR v1.1</span></header>
+<main><section id="welcome"><header><span class="name">MUSHROOM STUDIO</span><span class="pill">AR v1.2</span></header>
 <div class="hero-card"><img class="hero-mascot" src="./mascot-art.webp" alt="เจ้าหู้ OONOON"><h1>OONOON<br><strong>น้ำเต้าหู้ อุ่นอุ่น</strong></h1><p>ส่องโลโก้บนแก้ว แล้วพบเจ้าหู้ในโลก AR!</p></div>
-<div class="target-card"><a href="./guide-target.png?v=1.1" target="_blank" rel="noopener" aria-label="ขยาย Image Target"><img src="./guide-target.png?v=1.1" alt="Image Target โลโก้ OONOON สีเหลืองบนพื้นขาว"></a><div><strong>IMAGE TARGET</strong><p>ส่องโลโก้สีเหลืองบนแก้วหรือการ์ด ให้เห็นภาพครบ<br><small>แตะรูปเพื่อขยาย</small></p></div></div>
-<p id="camera-message" role="status" style="font-size:13px;color:#9a4000;margin:4px 0"></p><button class="primary welcome-button" id="camera">เปิดกล้อง / Start AR</button><button class="welcome-button" id="replay">ดู Animation (ไม่ใช้กล้อง)</button><p class="foot">Created by Mushroom Studio Co., Ltd.<br>กล้องจะเริ่มเมื่อกดเปิด · ประมวลผลบนเครื่อง</p></section>
+<div class="target-card"><a href="./guide-target.png?v=1.2" target="_blank" rel="noopener" aria-label="ขยาย Image Target"><img src="./guide-target.png?v=1.2" alt="Image Target โลโก้ OONOON สีเหลืองบนพื้นขาว"></a><div><strong>IMAGE TARGET</strong><p>ส่องโลโก้สีเหลืองบนแก้วหรือการ์ด ให้เห็นภาพครบ<br><small>แตะรูปเพื่อขยาย</small></p></div></div>
+<p id="camera-message" role="status" style="font-size:13px;color:#9a4000;margin:4px 0"></p><button class="primary welcome-button" id="camera">เปิดกล้อง / Start AR</button><button class="welcome-button" id="replay">ดู Animation (ไม่ใช้กล้อง)</button><a id="world-ar" class="world-link" href="#world-support" aria-label="วางในโลกจริง / World AR"><img src="./oonoon-icon.png" alt="World AR"></a><p id="world-support" role="status" hidden></p><p class="foot">Created by Mushroom Studio Co., Ltd.<br>กล้องจะเริ่มเมื่อกดเปิด · ประมวลผลบนเครื่อง</p></section>
 <section class="stage" id="stage" tabindex="0" hidden aria-label="พรีวิวโลโก้ ลากหรือใช้ปุ่มลูกศรเพื่อหมุน แตะโลโก้หรือกด Enter ให้ยิ้ม"><video id="video" autoplay playsinline muted></video><canvas id="art"></canvas><button type="button" id="reset-view" hidden>หน้าตรง</button><div class="tag" id="status" aria-live="polite">พรีวิว · ไม่ใช้กล้อง</div><div class="hint" id="hint">ลากเพื่อหมุน · แตะโลโก้ให้ยิ้ม</div><button id="back-live" type="button" aria-label="Back" hidden>‹</button><div id="capture-dock" hidden aria-label="AR capture"><button id="record-video" type="button" aria-label="Start video recording"><i></i><span>REC</span></button><button id="shutter" type="button" aria-label="Tap to take photo, hold to record"><span></span></button><button id="last-capture" type="button" hidden>Last</button><div id="capture-hint">Tap for photo · Hold for video</div></div>
  <div id="rec-time" hidden role="status">● 0:00</div>
  <div id="capture-result" hidden role="dialog" aria-label="Save capture"><div id="capture-type"></div><video id="capture-preview" hidden controls playsinline preload="metadata"></video><div class="capture-actions"><button id="save-capture">Save to Photos</button><button id="download-capture">Download</button><button id="close-capture" aria-label="Close save prompt">×</button></div><div id="capture-note"></div></div>
- <div id="credit-live" hidden>MUSHROOM STUDIO · OONOON AR v1.1</div></section>
-</main><script type="module" src="./app.mjs?v=1.1"></script></html>
+ <div id="credit-live" hidden>MUSHROOM STUDIO · OONOON AR v1.2</div></section>
+</main><script type="module" src="./world-ar.mjs?v=1.2"></script><script type="module" src="./app.mjs?v=1.2"></script></html>

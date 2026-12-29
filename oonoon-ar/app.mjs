@@ -3,11 +3,11 @@ import {ARCapture} from './capture.mjs?v=1.0';
 import {placeCupLogo} from './placement.mjs?v=1.31';
 import {makeScene} from './mascot.mjs?v=1.0';
 import {makeCupInteraction} from './interaction.mjs?v=1.23';
-import {makeCupFrameSource} from './frame-source.mjs?v=1.32';
+import {makeCupFrameSource} from './frame-source.mjs?v=1.2';
 const stage=document.querySelector('#stage'),video=document.querySelector('#video'), art=document.querySelector('#art'), camera=document.querySelector('#camera'), replay=document.querySelector('#replay'), status=document.querySelector('#status'), hint=document.querySelector('#hint');
 const template=await fetch('./target.json?v=1.29').then(r=>{if(!r.ok)throw Error('Target');return r.json()}).catch(()=>null);
 let stream=null, mode='preview', busy=false, gen=0,last=0, start=performance.now(), cameraStart=0;
-const pairedCamera=document.createElement('canvas');Object.assign(pairedCamera.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none'});pairedCamera.hidden=true;stage.insertBefore(pairedCamera,art);const source=makeCupFrameSource(template,pairedCamera);
+const pairedCamera=document.createElement('canvas');pairedCamera.id='paired-camera';Object.assign(pairedCamera.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none'});pairedCamera.hidden=true;stage.insertBefore(pairedCamera,art);const source=makeCupFrameSource(template,pairedCamera);
 let rig;
 try{rig=makeScene(art)}catch{
   art.style.display='none';
@@ -87,7 +87,7 @@ function loop(now){
  let x=w/2,y=h*.49,scale=Math.min(w/2.55,h/2.98),ang=0,aspect=1,shear=0,projective=null,visible=true,opacity=1,t=Math.max(0,(now-start)/1000);
  if(mode==='live'){
   visible=false;
-  const pose=source.read(video,w,h,now);pairedCamera.hidden=!pose||pose.opacity<=0;
+  const pose=source.read(video,w,h,now);
   let needsRoom=false;
   if(pose&&pose.opacity>0){visible=true;({x,y,scale,aspect,shear,projective,needsRoom}=placeCupLogo(pose,w,h));ang=pose.ang;opacity=pose.opacity;t=pose.t;}
   stage.classList.toggle('lock',!!pose?.locked);
@@ -100,3 +100,5 @@ function loop(now){
  capture.noteFrame(performance.now());
 }
 requestAnimationFrame(loop);
+
+function sizeCamera(){document.documentElement.style.setProperty('--camera-h',Math.round(window.visualViewport?.height||innerHeight)+'px');}sizeCamera();window.addEventListener('resize',sizeCamera);window.visualViewport?.addEventListener('resize',sizeCamera);
