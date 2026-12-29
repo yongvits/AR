@@ -1,4 +1,4 @@
-import {homography,projectPoint} from './tracker-math.js?v=1.3';
+import {projectPoint} from './tracker-math.js?v=1.4';
 export const ART_W=260,ART_H=320;
 export const localCorners=[{x:0,y:0},{x:ART_W,y:0},{x:ART_W,y:ART_H},{x:0,y:ART_H}];
 const dims=[[420,359],[393,480]];
@@ -10,22 +10,26 @@ export function artQuad(p,frame,rect){
  // anchor or rotation to the screen; doing so breaks image tracking.
  const bx=tw*.5,by=th*.22,H=p.H;
  const map=(x,y)=>{const q=projectPoint(H,x,y);return {x:q.x*cover+ox,y:q.y*cover+oy}};
- const xy=localCorners.map(q=>({x:bx+(q.x-ART_W/2)*scale,y:by+(q.y-ART_H)*scale}));
- let out=xy.map(q=>map(q.x,q.y));
- const z=xy.map(q=>H[6]*q.x+H[7]*q.y+H[8]);const base=H[6]*bx+H[7]*by+H[8];
- // A far-out extrapolation on a curved cup should use the surface's local
- // tangent rather than projecting through a vanishing point.
- if(z.some(v=>!Number.isFinite(v)||v/base<.36||v/base>2.8)){
-   const o=map(bx,by),px=map(bx+10,by),py=map(bx,by+10);
-   out=xy.map(q=>({x:o.x+(px.x-o.x)*(q.x-bx)/10+(py.x-o.x)*(q.y-by)/10,y:o.y+(px.y-o.y)*(q.x-bx)/10+(py.y-o.y)*(q.y-by)/10}));
- }
- if(out.some(q=>!Number.isFinite(q.x)||!Number.isFinite(q.y)))return null;
- return out;
+ // Estimate the closest similarity from the local projected tangent.
+ // Uniform scale follows distance; roll follows the print, but perspective
+ // squeeze/shear on the curved plastic never deforms the character.
+ const o=map(bx,by),px0=map(bx-8,by),px1=map(bx+8,by),py0=map(bx,by-8),py1=map(bx,by+8);
+ const ux={x:(px1.x-px0.x)*scale/16,y:(px1.y-px0.y)*scale/16};
+ const uy={x:(py1.x-py0.x)*scale/16,y:(py1.y-py0.y)*scale/16};
+ const a=(ux.x+uy.y)/2,b=(ux.y-uy.x)/2;
+ if(![a,b,o.x,o.y].every(Number.isFinite)||Math.hypot(a,b)<.001)return null;
+ return localCorners.map(q=>({x:o.x+a*(q.x-ART_W/2)-b*(q.y-ART_H),y:o.y+b*(q.x-ART_W/2)+a*(q.y-ART_H)}));
 }
-export function cssQuad(quad){
- const H=homography(localCorners,quad);if(!H)return null;
- const [a,b,c,d,e,f,g,h,i]=H;
- return 'matrix3d('+[a,d,0,g,b,e,0,h,0,0,1,0,c,f,0,i].join(',')+')';
+export function cssQuad(q){
+ if(!q||q.length!==4)return null;
+ // Fitting again after prediction/smoothing ensures no anisotropic scaling.
+ const ux={x:(q[1].x-q[0].x+q[2].x-q[3].x)/(2*ART_W),y:(q[1].y-q[0].y+q[2].y-q[3].y)/(2*ART_W)};
+ const uy={x:(q[3].x-q[0].x+q[2].x-q[1].x)/(2*ART_H),y:(q[3].y-q[0].y+q[2].y-q[1].y)/(2*ART_H)};
+ const a=(ux.x+uy.y)/2,b=(ux.y-uy.x)/2;
+ const ox=(q[2].x+q[3].x)/2,oy=(q[2].y+q[3].y)/2;
+ const e=ox-a*ART_W/2+b*ART_H,f=oy-b*ART_W/2-a*ART_H;
+ if(![a,b,e,f].every(Number.isFinite)||Math.hypot(a,b)<.001)return null;
+ return 'matrix('+[a,b,-b,a,e,f].join(',')+')';
 }
 export function smoothQuad(current,target,dt,span){
  if(!current)return target.map(q=>({...q}));

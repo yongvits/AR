@@ -1,4 +1,4 @@
-# The Butter Club · Mushroom WebAR v1.3
+# The Butter Club · Mushroom WebAR v1.4
 
 Standalone mobile WebAR demo, built from the two cup-side photographs and two colored mascot artwork references supplied by the owner. Cropped logo areas and their cream-ink masks are the only scan inputs; the full reference photographs and the test captures are not deployed.
 
@@ -17,3 +17,6 @@ Initial acquisition supports central wordmark regions, multiple ink/contrast mas
 Tap the character to cycle through a croissant toss and catch, dance, and heart jump. Idle eyes and limbs move independently. A padded animation canvas keeps the airborne pastry visible. The photo shutter captures JPEG; hold the shutter or use REC to record a silent video of the composite camera and augmented scene (no controls). Recording requests 30 fps and prefers MP4 on Safari; actual format and frame rate depend on the browser and device. Share or download the result; iOS Photos saving is through the system share sheet where supported. Capture uses only local camera frames and does not request microphone access.
 
 Tracking uses fewer feature candidates, avoids an unnecessary fallback calculation and ignores duplicate camera frames; adaptive pose filtering and bounded prediction reduce follow delay. Simulated camera testing is not a substitute for live iPhone validation.
+
+## v1.4
+Seamless shirt and restored continuous outlined croissant in the running pose. Long falling toss, fade out, pause and fade into the original grip. The artwork is projected as a translation, rotation and exactly uniform scale even when printed-target homography is distorted. This applies to photo/video too.

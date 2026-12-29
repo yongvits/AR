@@ -1,5 +1,5 @@
 self.window=self;
-importScripts('jsfeat.js','tracker-kernel.js','shape-templates.js?v=1.3','shape-tracker.js?v=1.3','pose-flow.js?v=1.3');
+importScripts('jsfeat.js','tracker-kernel.js','shape-templates.js?v=1.4','shape-tracker.js?v=1.4','pose-flow.js?v=1.4');
 let targets=[],locked=null,lastConfirm=-Infinity,lastCheck=-Infinity,flow=new LocalPoseFlow();
 function ink(data){
  const m=new Uint8Array(data.length);

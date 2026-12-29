@@ -1,6 +1,6 @@
-import {MascotAnimator} from './mascot-animation.mjs?v=1.3';
-import {ARCapture} from './capture.mjs?v=1.3';
-import {artQuad,cssQuad,smoothQuad,predictQuad} from './pose-geometry.mjs?v=1.3';
+import {MascotAnimator} from './mascot-animation.mjs?v=1.4';
+import {ARCapture} from './capture.mjs?v=1.4';
+import {artQuad,cssQuad,smoothQuad,predictQuad} from './pose-geometry.mjs?v=1.4';
 const $=id=>document.getElementById(id);
 const stage=$('stage'),intro=$('welcome'),video=$('camera'),anchor=$('anchor'),mascot=$('mascot'),status=$('status'),scan=$('scan'),tap=$('tap');
 const animator=new MascotAnimator(mascot,$('greeting'));animator.load.catch(e=>console.warn('mascot layers',e));
@@ -16,7 +16,7 @@ async function pixels(src,w,h){
 async function init(){
  if(worker&&ready)return;
  if(worker)worker.terminate();
- worker=new Worker('./tracker-worker.js?v=1.3');ready=false;
+ worker=new Worker('./tracker-worker.js?v=1.4');ready=false;
  worker.onmessage=e=>{
   const d=e.data;
   if(d.type==='ready'){ready=true;if(live)status.textContent='ส่องโลโก้ด้านใดด้านหนึ่งของแก้ว';}
