@@ -79,3 +79,12 @@ Both World AR models use the original Scan action timing: three 2.5s idle loops,
 ## v2.3.5 — one pastry toss, independent letters, seamless trousers
 
 The mascot remains anchored and repeats idle, dance, anger and hearts three times each. The croissant is tossed once per complete 32.4-second sequence. A single pastry transform owns every opacity state, using 32-step frame-sampled ease-in/out material levels (only the visible state is enabled), so it falls, dissolves and materializes back in the hand without another body or pastry position swap. The trouser/torso rig now uses a centered waist pivot, concealed matching-blue overlap extension and separated layer depths to avoid holes. HAVE A BUTTER DAY! is split into 15 original letter silhouettes; each holds its own anchored X/Z position and oscillates vertically with staggered 70ms delay. Scan AR and responsive landing stay intact.
+
+## v2.3.6 — light-independent World AR artwork
+Both Croissant Hug and Croissant Run now use flat light-independent artwork. GLB
+uses KHR_materials_unlit, preserving the original sRGB textures and alpha.
+USDZ uses UsdPreviewSurface with original artwork wired to emission, black
+diffuse/specular and no clearcoat, retaining opacity and all animations.
+The native iOS viewer may still apply display exposure/tone mapping; actual
+Quick Look validation remains separate from browser and asset-level tests.
+Scan and its recording are unchanged.
