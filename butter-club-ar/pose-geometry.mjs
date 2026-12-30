@@ -33,7 +33,7 @@ export function artPose(p,frame,rect){
  if(!p?.H||!frame?.w||!frame?.h||!dims[p.id])return null;
  // The headline now sits above the mascot. Anchor the combined layout
  // lower on the actual printed target (no viewport clamping or axis scaling).
- const H=p.H,[tw,th]=dims[p.id],bx=tw*.5,by=th*(p.id===0?.78:1.06);
+ const H=p.H,[tw,th]=dims[p.id],bx=tw*(p.id===1?.421:.5),by=th*(p.id===0?.78:1.06);
  const artScale=Math.min(tw*.87/ART_W,th*1.06/ART_H);
  const cover=Math.max(rect.width/frame.w,rect.height/frame.h),ox=(rect.width-frame.w*cover)/2,oy=(rect.height-frame.h*cover)/2;
  const fc=Math.max(frame.w,frame.h)*.92,cx=frame.w/2,cy=frame.h/2,f=fc*cover;

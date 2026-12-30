@@ -18,13 +18,25 @@ function gray(data,m,w,h){
 function points(m,H,id,tw,th,w,h,seed){
  const inv=inverse(H);if(!inv)return [];
  const region=seed&&scope.BUTTER_SHAPES?.find(t=>t.name===seed.name&&t.regional);
- const limits=region?.norm|| (id===0?[.14,.29,.85,.91]:[.08,.06,.86,.91]);
+ const mascotRegion=id===1&&scope.BUTTER_SHAPES?.find(t=>t.mascotOnly&&t.part==='full'&&t.view===(region?.view||'front'));
+ const inkRegion=mascotRegion||region;
+ const limits=inkRegion?.norm|| (id===0?[.14,.29,.85,.91]:[.08,.06,.80,.95]);
+ function onMascot(q){
+   if(!mascotRegion)return true;
+   const c=mascotRegion.norm,g=mascotRegion.grid,r=mascotRegion.valid;
+   const ix=Math.floor((q.x/tw-c[0])/(c[2]-c[0])*24),iy=Math.floor((q.y/th-c[1])/(c[3]-c[1])*20);
+   if(ix<0||ix>=24||iy<0||iy>=20||!r[iy*24+ix])return false;
+   // One grid-cell tolerance for blur and glancing angles. Never seed
+   // features in the masked-out text or unrelated drink/background.
+   for(let yy=Math.max(0,iy-1);yy<=Math.min(19,iy+1);yy++)for(let xx=Math.max(0,ix-1);xx<=Math.min(23,ix+1);xx++)if(r[yy*24+xx]&&g[yy*24+xx]>.12)return true;
+   return false;
+ }
  const c=limits,cs=[[c[0],c[1]],[c[2],c[1]],[c[2],c[3]],[c[0],c[3]]].map(([x,y])=>proj(H,x*tw,y*th));
  let minX=Math.max(8,Math.floor(Math.min(...cs.map(p=>p.x)))),maxX=Math.min(w-9,Math.ceil(Math.max(...cs.map(p=>p.x))));
  let minY=Math.max(8,Math.floor(Math.min(...cs.map(p=>p.y)))),maxY=Math.min(h-9,Math.ceil(Math.max(...cs.map(p=>p.y))));
  const list=[],d=m.data,step=Math.max(2,Math.floor(Math.min(maxX-minX,maxY-minY)/65));
  for(let y=minY;y<=maxY;y+=step)for(let x=minX;x<=maxX;x+=step){
-   let q=proj(inv,x,y);if(q.x<tw*c[0]||q.x>tw*c[2]||q.y<th*c[1]||q.y>th*c[3])continue;
+   let q=proj(inv,x,y);if(q.x<tw*c[0]||q.x>tw*c[2]||q.y<th*c[1]||q.y>th*c[3]||!onMascot(q))continue;
    let xx=0,yy=0,xy=0;
    for(let dy=-2;dy<=2;dy+=2)for(let dx=-2;dx<=2;dx+=2){const k=(y+dy)*w+x+dx,gx=d[k+1]-d[k-1],gy=d[k+w]-d[k-w];xx+=gx*gx;yy+=gy*gy;xy+=gx*gy;}
    const score=.5*(xx+yy-Math.hypot(xx-yy,2*xy));if(score>100)list.push({x,y,q,score});

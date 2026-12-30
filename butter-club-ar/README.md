@@ -88,3 +88,13 @@ diffuse/specular and no clearcoat, retaining opacity and all animations.
 The native iOS viewer may still apply display exposure/tone mapping; actual
 Quick Look validation remains separate from browser and asset-level tests.
 Scan and its recording are unchanged.
+
+
+## v2.3.7 — character-only Scan recognition
+Mascot detection now uses character-only ink grids from the frontal and two
+curved-cup views. The neighbouring BUTTER UP! print is excluded from both
+matching and pose-feature selection. Independent head/body verification,
+multiple contrast masks and bounded acquisition passes support glare and
+rotated views. Wordmark recognition, two native World AR models, animation,
+recording and QR destinations remain unchanged. Native device verification
+follows the simulated camera tests.

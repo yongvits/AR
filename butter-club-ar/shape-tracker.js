@@ -37,6 +37,7 @@ function calc(m,t,p,coarse){
  const {a,dw,dh}=m;const stride=coarse?2:1,si=Math.sin(p.ang||0),co=Math.cos(p.ang||0);
  let agree=0,total=0,positive=0,hit=0,negative=0,bg=0;
  for(let j=0;j<H;j+=stride)for(let i=0;i<W;i+=stride){
+  if(t.valid&&!t.valid[j*W+i])continue;
   const val=t.grid[j*W+i],u=((i+.5)/W-.5)*p.w,v=((j+.5)/H-.5)*p.h;
   const xx=Math.floor(p.x+co*u-si*v),yy=Math.floor(p.y+si*u+co*v);
   if(xx<0||xx>=dw||yy<0||yy>=dh)continue;
@@ -54,6 +55,7 @@ function calc(m,t,p,coarse){
 function coarsePattern(t,ww,hh,ang,stride){
  const si=Math.sin(ang),co=Math.cos(ang),dx=Math.max(.5,ww/W*.5),dy=Math.max(.5,hh/H*.5),points=[];
  for(let j=0;j<H;j+=stride)for(let i=0;i<W;i+=stride){
+  if(t.valid&&!t.valid[j*W+i])continue;
   const value=t.grid[j*W+i],u=((i+.5)/W-.5)*ww,v=((j+.5)/H-.5)*hh;
   const x=Math.floor(co*u-si*v),y=Math.floor(si*u+co*v);
   const l=Math.floor(x+.5-dx),r=Math.ceil(x+.5+dx),top=Math.floor(y+.5-dy),bottom=Math.ceil(y+.5+dy);
@@ -76,22 +78,22 @@ function dens(t){let d=cache.get(t);if(d===undefined){d=t.grid.reduce((a,b)=>a+b
 function scanMode(m,templates,angles,fast){
  const candidates=[];
  for(const t of templates){
-  if(t.lineInk && m.mode!==6 && m.mode!==4 && m.mode!==5)continue;
+  if(t.lineInk && !t.mascotOnly && m.mode!==6 && m.mode!==4 && m.mode!==5)continue;
   if(m.mode===6&&!t.lineInk)continue;
   if(m.mode===0&&t.name.startsWith('green'))continue;
   if((m.mode===2||m.mode===3)&&t.name.startsWith('green'))continue;
   const density=dens(t),min=t.id===0?(t.regional?18:21):t.lineInk?18:26;
   for(let ww=min;ww<m.dw*.99;ww*=1.22)for(const k of [.85,1,1.17]){
-   const hh=ww/t.ratio*k;if(hh>m.dh*.81||hh<14)continue;
+   const hh=ww/t.ratio*k;if(hh>m.dh*(t.mascotOnly?.93:.81)||hh<14)continue;
    const sx=Math.max(3,Math.round(ww*.09)),sy=Math.max(3,Math.round(hh*.1));
    for(const ang of angles){
     const c=Math.abs(Math.cos(ang)),s=Math.abs(Math.sin(ang)),bx=Math.ceil((c*ww+s*hh)/2+2),by=Math.ceil((s*ww+c*hh)/2+2);
-    const pts=coarsePattern(t,ww,hh,ang,3);
+    const pts=coarsePattern(t,ww,hh,ang,t.mascotOnly?2:3);
     for(let y=by;y<=m.dh-by;y+=sy)for(let x=bx;x<=m.dw-bx;x+=sx){
      const d=sumRect(m,x-bx+1,y-by+1,x+bx-1,y+by-1)/((2*bx-2)*(2*by-2));
      if(d<density*.30||d>density*2+.10)continue;
      const q=coarseAt(m,pts,x,y);
-     if(q.dice>(t.id===1?.39:.49)&&q.recall>(t.id===1?.34:.44)&&q.clutter<.41)candidates.push({m,t,x,y,w:ww,h:hh,ang,...q,score:q.score+.035*ww/m.dw});
+     if(q.dice>(t.mascotOnly?.32:t.id===1?.39:.49)&&q.recall>(t.mascotOnly?.30:t.id===1?.34:.44)&&q.clutter<.41)candidates.push({m,t,x,y,w:ww,h:hh,ang,...q,score:q.score+.035*ww/m.dw});
     }
    }
   }
@@ -108,8 +110,8 @@ function scanMode(m,templates,angles,fast){
    let delta=(key==='ang'?.13:key==='x'||key==='w'?p.w*.07:p.h*.07)*step;
    let result=p;for(const dir of [-1,1]){const q={...p,[key]:p[key]+dir*delta};if(q.w<15||q.h<13)continue;Object.assign(q,calc(m,t,q,false));if(q.score>result.score)result=q}p=result;
   }
-  const contrast=m.mode>=4,th=t.lineInk?.56:contrast?(t.id===1?.70:.78):t.regional?.76:t.id===1?.64:.72;
-  if(p.dice>th&&p.recall>(t.id===1?.43:.57)&&p.clutter<(t.id===0?.30:.32)){
+  const contrast=m.mode>=4,th=t.mascotOnly?(t.part==='full'?.58:.60):t.lineInk?.56:contrast?(t.id===1?.70:.78):t.regional?.76:t.id===1?.64:.72;
+  if(p.dice>th&&p.recall>(t.mascotOnly?.39:t.id===1?.43:.57)&&p.clutter<(t.id===0?.30:.32)){
    // Weaker logo matches must agree with another printed region at the
    // SAME placement, preventing an arbitrary long word from triggering AR.
    if(t.id===0&&p.dice<(t.regional?.80:.77)&&!supporting(m,t,p))continue;
@@ -130,23 +132,26 @@ function supporting(m,t,p){
  }return false;
 }
 function supportingMascot(m,t,p){
- const hit=pose({...p,m,t});
+ const hit=pose({...p,m,t}),parts=new Set();
  for(const other of scope.BUTTER_SHAPES){
-  if(!other.lineInk||other===t||other.part===t.part)continue;
+  if(!other.lineInk||other===t||other.part===t.part||(t.mascotOnly&&(!other.mascotOnly||other.view!==t.view)))continue;
   const q=projectedSeed({...hit,seed:{...hit.seed,name:other.name}},m.dw*m.s,m.dh*m.s);
   if(!q||q.w<13||q.h<13||q.x-q.w/2<0||q.x+q.w/2>m.dw||q.y-q.h/2<0||q.y+q.h/2>m.dh)continue;
   // Small local adjustments compensate for cylindrical foreshortening.
   for(const dx of [-.045,0,.045])for(const dy of [-.045,0,.045]){
    const z=calc(m,other,{...q,x:q.x+q.w*dx,y:q.y+q.h*dy},false);
-   if(z.dice>.56&&z.recall>.45&&z.clutter<.24)return true;
+   if(z.dice>(t.mascotOnly?.47:.56)&&z.recall>(t.mascotOnly?.38:.45)&&z.clutter<.24){if(!t.mascotOnly)return true;parts.add(other.part);}
   }
  }
- return false;
+ return t.mascotOnly?(t.part==='full'?parts.has('head')&&parts.has('body'):parts.has(t.part==='head'?'body':'head')||parts.has('full')):false;
 }
-function scanMascot(data,w,h){
- const templates=scope.BUTTER_SHAPES.filter(t=>t.lineInk);
- if(!templates.length)return null;
- for(const angles of [[0],[-.17,.17]])for(const mode of [6,4,5]){
+function scanMascot(data,w,h,phase=null){
+ const all=scope.BUTTER_SHAPES.filter(t=>t.mascotOnly);
+ const primary=all.filter(t=>t.part==='full');
+ // One bounded pass per camera frame. Alternate contrast and rotation
+ // instead of blocking the worker on an exhaustive scan.
+ const passes=[[primary,[0],[1,6]],[primary,[-.22,.22],[1,6]],[primary,[0],[4,5]],[primary,[-.22,.22],[4,5]],[primary,[0],[0,2,3]],[all.filter(t=>t.part!=='full'),[0],[1,6]],[all.filter(t=>t.part!=='full'),[0,-.22,.22],[4,5]]];
+ for(const [templates,angles,modes] of (phase===null?passes:[passes[phase%passes.length]]))for(const mode of modes){
   const m=smallMask(data,w,h,mode),r=scanMode(m,templates,angles,false);
   if(r)return pose(r);
  }
@@ -180,7 +185,7 @@ function confirm(data,w,h,pose){
  const modes=t.id===0?[seed.mode,...[3,1,0,2,4,5].filter(x=>x!==seed.mode)]:[seed.mode,...[1,0,3,2,4,5,6].filter(x=>x!==seed.mode)];
  for(const mode of modes){
   const m=smallMask(data,w,h,mode),q=calc(m,t,seed,false);
-  if(q.dice>=(t.lineInk?.49:t.id===1?.49:.57)&&q.recall>=(t.id===1?.36:.46)&&q.clutter<=.38){if(t.lineInk&&!supportingMascot(m,t,{...seed,...q}))continue;return {...q,seed:{...seed,mode}};}
+  if(q.dice>=(t.mascotOnly?.43:t.lineInk?.49:t.id===1?.49:.57)&&q.recall>=(t.id===1?.36:.46)&&q.clutter<=.38){if(t.lineInk&&!supportingMascot(m,t,{...seed,...q}))continue;return {...q,seed:{...seed,mode}};}
  }
  return null;
 }
@@ -206,14 +211,14 @@ function track(data,w,h,old){
   let delta=(key==='ang'?.08:key==='x'||key==='w'?p.w*.05:p.h*.05)*step;
   let result=p;for(const dir of [-1,1]){const q={...p,[key]:p[key]+dir*delta};if(q.w<24||q.h<14)continue;Object.assign(q,calc(m,t,q,false));if(q.score>result.score)result=q}p=result;
  }
- if(p.dice<(t.lineInk?.52:t.id===1?.57:.63)||p.recall<(t.id===1?.40:.52)||p.clutter>.33||(t.lineInk&&!supportingMascot(m,t,p))){
+ if(p.dice<(t.mascotOnly?.46:t.lineInk?.52:t.id===1?.57:.63)||p.recall<(t.id===1?.40:.52)||p.clutter>.33||(t.lineInk&&!supportingMascot(m,t,p))){
   if(t.id!==0&&!t.lineInk)return null;
   let alt=null;
   for(const mode of [3,1,0,2,4,5,6].filter(x=>x!==seed.mode)){
    const mm=smallMask(data,w,h,mode);
    for(const dx of [-.07,0,.07])for(const dy of [-.07,0,.07]){
     const q={...seed,x:seed.x+dx*seed.w,y:seed.y+dy*seed.h},z=calc(mm,t,q,false);
-    if(z.dice>(t.lineInk?.52:.66)&&z.recall>(t.lineInk?.42:.54)&&z.clutter<.32&&(!alt||z.score>alt.score))alt={...q,...z,t,m:mm};
+    if(z.dice>(t.mascotOnly?.46:t.lineInk?.52:.66)&&z.recall>(t.lineInk?.42:.54)&&z.clutter<.32&&(!alt||z.score>alt.score))alt={...q,...z,t,m:mm};
    }
   }
   return alt&&(!t.lineInk||supportingMascot(alt.m,t,alt))?pose(alt):null;
